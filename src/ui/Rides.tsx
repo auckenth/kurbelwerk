@@ -21,7 +21,7 @@ function recordedPieces(r: Ride): Piece[] {
     const slope = p && p.dur > 1 && p.from != null && p.to != null ? (p.to - p.from) / (p.dur - 1) : null;
     const fits = p && (s.target == null ? p.to == null
       : p.to != null && (p.dur === 1 ? Math.abs(s.target - p.to) < 3 : Math.abs(s.target - (p.from! + slope! * p.dur)) < 3));
-    if (fits) { p.dur++; p.to = s.target; } else out.push({ start: i, dur: 1, from: s.target, to: s.target, frac: null, state: 'done' });
+    if (fits) { p.dur++; p.to = s.target; } else out.push({ start: i, dur: 1, from: s.target, to: s.target, frac: null, state: 'done', seg: out.length });
   });
   for (const p of out) p.frac = p.from == null || p.to == null ? null : (p.from + p.to) / 2 / r.ftp;
   return out;

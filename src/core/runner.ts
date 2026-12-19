@@ -1,5 +1,5 @@
 import type { SensorHub } from '../ble/hub';
-import { Mode, ResistanceControl, SimMethod } from './control';
+import { Mode, ResistanceControl } from './control';
 import { Dfa, dfaAlpha1, recentBeats } from './dfa';
 import { rmssd } from './metrics';
 import { Session } from './session';
@@ -27,7 +27,7 @@ export class Runner {
 
   constructor(
     readonly workout: Workout, ftp: number, readonly hub: SensorHub, public mode: Mode,
-    private readonly opts: { simMethod: SimMethod; defaultCadence: number },
+    private readonly opts: { defaultCadence: number },
   ) {
     this.session = new Session(workout, ftp);
     hub.onData = () => this.poll();
@@ -64,7 +64,8 @@ export class Runner {
     const pedalling = this.cadenceSeen && r.cadence != null ? r.cadence > 25 : (r.power ?? 0) > 25;
     if (pedalling) {
       this.idle = 0;
-      if (!this.manualPause) s.ride();
+      // Gestartet wird nur von Hand; Treten beendet lediglich eine automatische Pause.
+      if (this.autoPaused) s.ride();
     } else if (++this.idle >= AUTO_PAUSE_S) s.pause();
     if (ts % 5 === 0) {
       const beats = s.phase === 'riding' ? recentBeats(this.rr) : null;
@@ -79,7 +80,6 @@ export class Runner {
     if (s.phase !== 'riding') { this.hub.send({ kind: 'grade', grade: 0 }); return; }
     this.hub.send(this.control.update({
       mode: this.mode, watts: s.targetWatts, cadence: this.referenceCadence,
-      simMethod: this.hub.features.simulation ? this.opts.simMethod : 'power',
     }, this.hub.reading));
   }
 

@@ -8,7 +8,7 @@ import type { Workout } from '../core/workout';
 import { demoPlan } from '../services/demo';
 import { explain } from '../services/http';
 import { cachedPlan, fetchFtp, fetchPlan, Plan } from '../services/intervals';
-import { deleteRide, initialUploads, loadRides, Ride, saveRide, uploadAll } from '../services/rides';
+import { deleteRide, initialUploads, loadRides, retryPending, Ride, saveRide, scheduleUploads, uploadAll } from '../services/rides';
 import { saveSettings, settings } from '../services/settings';
 import { listenForLogin } from '../services/strava';
 
@@ -27,6 +27,8 @@ export const state = {
   /** Laufende Fahrt, wie sie zuletzt gesichert wurde */
   current: null as Ride | null,
   askEnd: false,
+  /** Im Kalender angezeigte erste Woche, 0 = laufende */
+  week: 0,
 };
 
 const listeners = new Set<() => void>();
@@ -47,6 +49,7 @@ export async function refresh() {
   if (settings.demo) { state.plan = demoPlan(); state.planError = null; changed(); return; }
   if (!settings.icuKey || state.loading) return;
   state.loading = true;
+  lastAttempt = Date.now();
   changed();
   try {
     const ftp = await fetchFtp();
@@ -110,6 +113,7 @@ export async function finishRide() {
   leaveCockpit();
   if (!r.session.samples.length) { go({ name: 'home' }); return; }
   const ride = snapshot(r, true);
+  scheduleUploads(ride);
   state.rides = [ride, ...state.rides.filter(x => x.id !== ride.id)];
   state.current = null;
   go({ name: 'ride', id: ride.id });
@@ -134,13 +138,24 @@ export async function removeRide(id: string) {
 /** Nach einem Absturz liegen gebliebene Fahrt abschließen */
 export async function completeRide(ride: Ride) {
   ride.finished = true;
+  scheduleUploads(ride);
   go({ name: 'ride', id: ride.id });
   await saveRide(ride).catch(() => {});
   await uploadAll(ride, changed);
 }
 
 function retryUploads() {
-  for (const r of state.rides) if (r.finished) void uploadAll(r, changed);
+  for (const r of state.rides) if (r.finished) void retryPending(r, changed);
+}
+
+const PLAN_MAX_AGE = 10 * 60_000;
+let lastAttempt = 0;
+/** Holt Plan und Uploads nach, sobald das möglich ist, ohne dass jemand tippen muss. */
+function catchUp() {
+  if (state.runner) return;
+  retryUploads();
+  const stale = !state.plan || state.planError || Date.now() - state.plan.fetchedAt > PLAN_MAX_AGE;
+  if (stale && Date.now() - lastAttempt > 20_000) void refresh();
 }
 
 export function boot() {
@@ -153,10 +168,14 @@ export function boot() {
     if (settings.trainer) void hub.connect('trainer', settings.trainer);
     if (settings.heart) void hub.connect('heart', settings.heart);
   }
-  void loadRides().then(r => { state.rides = r; changed(); retryUploads(); }).catch(() => {});
-  window.addEventListener('online', retryUploads);
+  void loadRides().then(stored => {
+    // Inzwischen beendete Fahrten behalten
+    state.rides = [...state.rides, ...stored.filter(r => r.id !== state.current?.id && !state.rides.some(x => x.id === r.id))]; changed(); retryUploads(); }).catch(() => {});
+  window.addEventListener('online', catchUp);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') catchUp(); });
+  setInterval(catchUp, 30_000);
   listenForLogin(e => { state.stravaError = e ? explain(e, 'Strava') : null; changed(); });
-  void App.addListener('resume', () => { if (state.screen.name === 'home') void refresh(); });
+  void App.addListener('resume', catchUp);
   void App.addListener('backButton', () => {
     if (state.screen.name === 'cockpit') { state.askEnd = !state.askEnd; changed(); }
     else if (state.screen.name === 'home') void App.minimizeApp();

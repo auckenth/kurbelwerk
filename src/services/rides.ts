@@ -1,9 +1,9 @@
 import type { Lap, Sample } from '../core/session';
 import { encodeFit } from './fit';
-import { explain } from './http';
+import { explain, HttpError, UserError } from './http';
 import { uploadToIntervals } from './intervals';
 import { settings } from './settings';
-import { StravaRejected, uploadToStrava } from './strava';
+import { StillProcessing, StravaRejected, uploadToStrava } from './strava';
 
 export type Service = 'intervals' | 'strava';
 export const SERVICES: Service[] = ['intervals', 'strava'];
@@ -14,6 +14,8 @@ export interface UploadState {
   url?: string;
   error?: string;
   uploadId?: string;
+  /** Fehler, bei dem ein neuer Versuch ohne Zutun sinnvoll ist (Netz, Überlastung) */
+  retry?: boolean;
 }
 
 export interface Ride {
@@ -77,9 +79,24 @@ export async function upload(ride: Ride, service: Service, changed: () => void) 
     await set({ state: 'done', url });
   } catch (e) {
     const uploadId = e instanceof StravaRejected ? undefined : ride.uploads[service].uploadId;
-    await set({ state: 'error', error: explain(e, SERVICE_NAME[service]), uploadId }).catch(() => {});
+    await set({ state: 'error', error: explain(e, SERVICE_NAME[service]), uploadId, retry: temporary(e) }).catch(() => {});
   } finally { busy.delete(key); }
 }
 
+const temporary = (e: unknown) => e instanceof HttpError ? e.status === 429 || e.status >= 500 : !(e instanceof UserError) || e instanceof StillProcessing;
+
 export const uploadAll = (ride: Ride, changed: () => void) =>
   Promise.all(SERVICES.filter(s => ride.uploads[s].state !== 'off').map(s => upload(ride, s, changed)));
+
+/** Dienste, die seit dem Start der Fahrt verbunden wurden, ebenfalls einplanen */
+export function scheduleUploads(ride: Ride) {
+  const now = initialUploads(ride.demo);
+  for (const s of SERVICES) if (ride.uploads[s].state === 'off') ride.uploads[s] = now[s];
+}
+
+/** Offenes und vorübergehend Gescheitertes nachholen */
+export const retryPending = (ride: Ride, changed: () => void) =>
+  Promise.all(SERVICES.filter(s => {
+    const u = ride.uploads[s];
+    return u.state === 'pending' || u.state === 'uploading' || (u.state === 'error' && u.retry !== false);
+  }).map(s => upload(ride, s, changed)));

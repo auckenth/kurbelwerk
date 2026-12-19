@@ -74,6 +74,7 @@ async function api<T>(path: string, o: HttpOptions = {}): Promise<T> {
 interface Upload { id: number; id_str?: string; error: string | null; activity_id: number | null }
 const link = (id: number | string) => `https://www.strava.com/activities/${id}`;
 
+export class StillProcessing extends UserError {}
 /** Endgültig abgelehnt: Ein neuer Versuch muss neu hochladen. */
 export class StravaRejected extends UserError {}
 
@@ -107,5 +108,5 @@ export async function uploadToStrava(
       throw new StravaRejected(`Strava konnte die Datei nicht verarbeiten: ${u.error.replace(/<[^>]*>/g, '')}`);
     }
   }
-  throw new UserError('Strava verarbeitet die Fahrt noch. Der Status wird beim nächsten Versuch abgefragt.');
+  throw new StillProcessing('Strava verarbeitet die Fahrt noch. Der Status wird beim nächsten Versuch abgefragt.');
 }

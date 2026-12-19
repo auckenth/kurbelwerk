@@ -20,6 +20,8 @@ export interface Piece {
   /** Anteil der FTP für die Zonenfarbe */
   frac: number | null;
   state: 'done' | 'current' | 'next';
+  /** Gleiche Nummer = gleicher Abschnitt, auch wenn die FTP darin geändert wurde */
+  seg: number;
 }
 
 export interface Lap { start: number; end: number }
@@ -46,6 +48,7 @@ export class Session {
   private donePieces: Piece[] = [];
   private pieceStart = 0;
   private pieceT = 0;
+  private seg = 0;
   private lapStart: number | null = null;
 
   constructor(readonly workout: Workout, readonly baseFtp: number) {
@@ -103,7 +106,7 @@ export class Session {
     };
     const from = at(this.pieceT), to = at(this.t);
     return {
-      start: this.pieceStart, dur, from, to, state,
+      start: this.pieceStart, dur, from, to, state, seg: this.seg,
       frac: from == null || to == null ? null : (from + to) / 2 / this.ftp,
     };
   }
@@ -128,6 +131,7 @@ export class Session {
     if (p) this.donePieces.push(p);
     this.pieceStart = this.elapsed;
     this.closeLap(ts);
+    this.seg++;
     this.t = 0;
     this.pieceT = 0;
   }
@@ -195,7 +199,7 @@ export class Session {
     this.upcoming().forEach(({ step, skipT }, i) => {
       const f0 = fractionAt(step, skipT), f1 = fractionAt(step, step.dur), dur = step.dur - skipT;
       out.push({
-        start, dur, state: i === 0 ? 'current' : 'next',
+        start, dur, state: i === 0 ? 'current' : 'next', seg: this.seg + i,
         from: f0 == null ? null : f0 * this.ftp, to: f1 == null ? null : f1 * this.ftp,
         frac: step.from == null || step.to == null ? null : (step.from + step.to) / 2,
       });

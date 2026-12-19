@@ -81,31 +81,27 @@ button.round { width: var(--touch); height: var(--touch); padding: 0; position: 
 .glyph.connecting i { background: var(--z4); animation: blink 1.2s ease-in-out infinite alternate; }
 @keyframes blink { to { opacity: 0.25; } }
 
-/* Startbildschirm: heute groß, die nächsten Tage daneben übereinander */
-.days {
-  flex: 1; min-height: 0; display: grid; column-gap: clamp(20px, 3.5vw, 52px); row-gap: clamp(8px, 2.4vh, 24px);
-  grid-template: 'today next' minmax(0, 1fr) 'today after' minmax(0, 1fr) / minmax(0, 1.75fr) minmax(0, 1fr);
-}
-.day0 { grid-area: today; }
-.day1 { grid-area: next; }
-.day2 { grid-area: after; }
-.day { display: flex; flex-direction: column; min-height: 0; min-width: 0; gap: 0.35rem; }
-.day h2 { color: var(--muted); font-size: 1.05rem; font-weight: 500; }
-.day h2 small { margin-left: 0.5rem; font-size: 1em; opacity: 0.75; }
-.day-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 1rem; overflow-y: auto; }
+/* Startbildschirm: zwei Kalenderwochen, Einheiten sind Flächen, freie Tage bleiben leer */
+.week-nav { display: flex; align-items: center; gap: 0.2rem; margin-left: 0.8rem; }
+.week-nav h2 { min-width: 9.5rem; text-align: center; }
+.calendar { flex: 1; min-height: 0; display: grid; grid-template: auto repeat(2, minmax(0, 1fr)) / repeat(7, minmax(0, 1fr)); gap: clamp(4px, 1vh, 10px) clamp(5px, 0.8vw, 12px); }
+.weekday { color: var(--muted); padding-left: 0.6rem; }
+.day { display: flex; flex-direction: column; gap: 4px; min-height: 0; min-width: 0; border-top: 1px solid var(--line); padding-top: 4px; }
+.day.today { border-top: 2px solid var(--chalk); padding-top: 3px; }
+.date { color: var(--muted); padding-left: 0.6rem; line-height: 1.3; flex: none; }
+.today .date { color: var(--chalk); font-weight: 600; }
+.past { opacity: 0.45; }
+.day-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; }
 .card {
-  flex: 1 0 min(100%, 11rem); min-height: 0; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start;
-  gap: clamp(6px, 1.6vh, 16px); padding: 0; text-align: left; white-space: normal; background: none; border-radius: 4px;
+  flex: 1 0 min(100%, 7rem); min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start;
+  gap: 0.15rem; padding: 0.55rem 0.6rem 0; text-align: left; white-space: normal; border-radius: 8px; overflow: hidden;
 }
-.card:active { background: none; opacity: 0.75; }
-.card-head { display: grid; gap: 0.1rem; }
-.card-name { font-size: 1.25rem; font-weight: 600; line-height: 1.15; }
-.day0 .card-name { font-size: clamp(1.7rem, 5.2vh, 2.6rem); }
-.card-meta { display: flex; flex-wrap: wrap; gap: 0 1.1rem; color: var(--muted); }
-.day0 .card-meta { font-size: 1.15rem; color: var(--chalk); }
-.day:not(.day0) .main-set { display: none; }
-.preview { flex: 1; min-height: 2.4rem; position: relative; overflow: hidden; }
-.preview svg { position: absolute; inset: 0; }
+.today .card { background: var(--press); }
+.card-name { font-weight: 600; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; hyphens: auto; flex: none; }
+.card-meta { display: flex; flex-wrap: wrap; gap: 0 0.7rem; color: var(--muted); font-size: 0.92rem; flex: none; }
+.today .card-meta { color: var(--chalk); }
+.preview { flex: 1 1 0; min-height: 0; max-height: 7rem; margin: auto -0.6rem 0; width: calc(100% + 1.2rem); display: block; opacity: 0.85; }
+.day .plain { padding: 0 0.6rem; font-size: 0.92rem; line-height: 1.25; }
 .plain { color: var(--muted); }
 .notice { display: flex; align-items: center; gap: 0.6rem; background: var(--raised); padding: 0.3rem 0.3rem 0.3rem 1.3rem; border-radius: 999px; min-height: var(--touch); flex: none; }
 .empty { margin: auto; max-width: 32rem; display: grid; gap: 0.9rem; justify-items: start; }
@@ -169,6 +165,10 @@ button.round { width: var(--touch); height: var(--touch); padding: 0; position: 
 .probe { stroke: var(--muted); stroke-width: 1; }
 .tip { position: absolute; top: 6px; width: 180px; display: grid; padding: 0.6rem 0.8rem; background: var(--raised); border-radius: 8px; pointer-events: none; font-size: 0.95rem; }
 
+.avg text { fill: var(--chalk); font-size: 16px; font-weight: 600; }
+.avg .avg-hr { font-size: 14px; font-weight: 500; }
+.avg.inside text { fill: #061219; }
+
 /* Dialoge, Listen, Formulare */
 dialog { margin: auto; border: 0; padding: 0; background: #102531; color: inherit; border-radius: 18px; width: min(34rem, 92vw); max-height: 92vh; overflow-y: auto; }
 dialog.wide { width: min(54rem, 94vw); }
@@ -198,7 +198,10 @@ dd { font-size: 1.5rem; font-weight: 600; line-height: 1.1; }
 @media (max-height: 480px) {
   :root { --touch: 44px; }
   .now-title { flex-direction: row; align-items: baseline; gap: 0.8rem; }
-  .home .sensor small { display: none; }
+  .home .sensor > span:not(.glyph) { display: none; }
+  .card { padding-top: 0.35rem; }
+  .card-name { -webkit-line-clamp: 2; }
+  .week-nav h2 { min-width: 8rem; }
   .swatch { align-self: center; height: 1.6rem; }
   .cockpit .bar { margin-block: -6px; }
   .transport .round.play { width: var(--touch); height: var(--touch); }

@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { DeviceState, Found, Role } from '../ble/hub';
 import type { Piece } from '../core/session';
-import { expand, Workout, zone } from '../core/workout';
+import { outline, Workout, zone } from '../core/workout';
 import { Icon } from './Icon';
 import { connect, forget, go, hub } from './state';
 
@@ -24,28 +24,20 @@ export function useSize<T extends HTMLElement>() {
   return { ref, ...size };
 }
 
-/** Vorschaubild: Höhe = Leistung, Farbe = Zone */
+/** Schlichtes Vorschaubild: Höhe = Leistung, Farbe = Zone */
 export function Preview({ workout }: { workout: Workout }) {
-  const { ref, w, h } = useSize<HTMLDivElement>();
-  const steps = expand(workout.blocks);
-  const total = steps.reduce((a, s) => a + s.dur, 0);
-  const top = Math.max(1.1, ...steps.map(s => Math.max(s.from ?? 0, s.to ?? 0)));
+  const bars = outline(workout);
+  const total = bars.reduce((a, s) => a + s.dur, 0);
+  const top = Math.max(1.2, ...bars.map(s => s.frac ?? 0));
   let t = 0;
-  const y = (f: number | null) => h - ((f ?? 0.4) / top) * (h - 2);
   return (
-    <div class="preview" ref={ref}>
-      <svg width={w} height={h} role="img" aria-label={`Leistungsverlauf, ${clock(total)}`}>
-        {w > 0 && steps.map((s, i) => {
-          const x0 = (t / total) * w; t += s.dur;
-          const x1 = (t / total) * w;
-          const gap = x1 - x0 > 4 ? 2 : 0;
-          const r = s.from === s.to && x1 - x0 > 8 ? 3 : 0;
-          const avg = s.from == null || s.to == null ? null : (s.from + s.to) / 2;
-          return <path key={i} d={`M${x0},${h}V${y(s.from) + r}q0,${-r} ${r},${-r}L${x1 - gap - r},${y(s.to)}q${r},0 ${r},${r}V${h}Z`} fill={zoneColor(avg)} />;
-        })}
-        <line x1={0} x2={w} y1={y(1)} y2={y(1)} class="ftp-line" />
-      </svg>
-    </div>
+    <svg class="preview" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      {bars.map((s, i) => {
+        const x = (t / total) * 100, h = ((s.frac ?? 0.4) / top) * 100;
+        t += s.dur;
+        return <rect key={i} x={x} y={100 - h} width={(s.dur / total) * 100 + 0.2} height={h} fill={zoneColor(s.frac)} />;
+      })}
+    </svg>
   );
 }
 

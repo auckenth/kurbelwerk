@@ -145,16 +145,27 @@ export const expand = (blocks: Block[]): Step[] =>
 
 export const duration = (w: Workout) => expand(w.blocks).reduce((a, s) => a + s.dur, 0);
 
-/** Hauptteil: der Wiederholungsblock mit der meisten Arbeitszeit */
-export function mainSet(w: Workout): { reps: number; step: Step } | null {
-  let best: { reps: number; step: Step } | null = null;
-  for (const b of w.blocks) {
-    if (!b.repeat) continue;
-    const step = b.steps.reduce((a, s) => ((s.to ?? 0) > (a.to ?? 0) ? s : a));
-    if (step.to == null) continue;
-    if (!best || b.reps * step.dur > best.reps * best.step.dur) best = { reps: b.reps, step };
+export interface Bar { dur: number; frac: number | null }
+
+/**
+ * Vereinfachtes Profil für kleine Vorschaubilder: Rampen werden flach, sehr kurze
+ * Abschnitte (z. B. 40/20) zu einem Balken auf Höhe der Belastung zusammengefasst.
+ */
+export function outline(w: Workout): Bar[] {
+  const steps = expand(w.blocks);
+  const short = steps.reduce((a, s) => a + s.dur, 0) * 0.025;
+  const out: (Bar & { short: boolean })[] = [];
+  for (const s of steps) {
+    const frac = s.from == null || s.to == null ? null : (s.from + s.to) / 2;
+    const last = out[out.length - 1];
+    const isShort = s.dur < short;
+    if (last && isShort && last.short) {
+      last.dur += s.dur;
+      last.frac = Math.max(last.frac ?? 0, frac ?? 0);
+    } else if (last && last.short === isShort && last.frac != null && frac != null && Math.abs(last.frac - frac) < 0.03) last.dur += s.dur;
+    else out.push({ dur: s.dur, frac, short: isShort });
   }
-  return best;
+  return out.map(({ dur, frac }) => ({ dur, frac }));
 }
 
 /** Annahme für Abschnitte ohne Leistungsziel */

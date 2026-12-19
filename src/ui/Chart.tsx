@@ -35,6 +35,40 @@ const line = (runs: Point[][]) => runs.map(path).join('');
 const area = (runs: Point[][], base: number) =>
   runs.filter(r => r.length > 1).map(r => `${path(r)}V${base}H${r[0].x.toFixed(1)}Z`).join('');
 
+interface Average { start: number; dur: number; power: number; hr: number | null; count: number }
+
+/** Mindestbreite einer Beschriftung in Pixeln und Mindestdauer für einen sinnvollen HF-Schnitt */
+const LABEL_W = 58, HR_MIN_S = 60;
+/** Nur so kurze, abgeschlossene Abschnitte (z. B. 40/20) teilen sich eine Angabe. */
+const SHORT_S = 90;
+
+/** Durchschnitte je gefahrenem Abschnitt; kurze Wechsel werden zusammengefasst, zu Schmales bleibt ohne Angabe. */
+export function averages(pieces: Piece[], samples: Sample[], elapsed: number, pxPerS: number): Average[] {
+  const segs: { start: number; dur: number; count: number; seg: number; current: boolean }[] = [];
+  for (const p of pieces) {
+    const dur = Math.min(elapsed, p.start + p.dur) - p.start;
+    if (dur <= 0) break;
+    const last = segs[segs.length - 1];
+    const current = p.state === 'current';
+    if (last?.seg === p.seg) { last.dur += dur; last.current ||= current; } else segs.push({ start: p.start, dur, count: 1, seg: p.seg, current });
+  }
+  const wide = (s: { dur: number }) => s.dur * pxPerS >= LABEL_W;
+  const groups: (typeof segs[number] & { narrow: boolean })[] = [];
+  for (const s of segs) {
+    const last = groups[groups.length - 1], narrow = !wide(s) && !s.current && s.dur <= SHORT_S;
+    if (last?.narrow && narrow) { last.dur += s.dur; last.count++; } else groups.push({ ...s, narrow });
+  }
+  return groups.filter(wide).map(g => {
+    const part = samples.slice(g.start, g.start + g.dur);
+    const hr = part.flatMap(s => (s.hr ? [s.hr] : []));
+    return {
+      start: g.start, dur: g.dur, count: g.count,
+      power: part.reduce((a, s) => a + (s.power ?? 0), 0) / Math.max(1, part.length),
+      hr: g.dur >= HR_MIN_S && hr.length ? hr.reduce((a, b) => a + b, 0) / hr.length : null,
+    };
+  });
+}
+
 const tickStep = (total: number, w: number) =>
   [60, 120, 300, 600, 900, 1200, 1800, 3600].find(s => (s / total) * w > 74) ?? 3600;
 
@@ -42,7 +76,8 @@ interface Lane { id: string; label: string; get: (s: Sample) => number | null | 
 
 /**
  * Trainingsprotokoll. Der Plan liegt als blasses Profil im Hintergrund; die gefahrene
- * Leistung malt ihn in Zonenfarben aus. Darunter HF, Trittfrequenz und DFA α1 auf derselben Zeitachse.
+ * Leistung malt ihn in Zonenfarben aus. Je Abschnitt stehen
+ * Durchschnittsleistung und -HF darin, dicht aufeinanderfolgende kurze teilen sich eine Angabe.
  */
 export function Chart({ pieces, samples, elapsed, total, ftp, live }: Props) {
   const { ref, w, h } = useSize<HTMLDivElement>();
@@ -53,11 +88,12 @@ export function Chart({ pieces, samples, elapsed, total, ftp, live }: Props) {
   const px = pw / Math.max(1, total);
   const body = Math.max(0, h - AXIS);
 
-  const lanes: Lane[] = [
+  // Während der Fahrt stehen HF, Trittfrequenz und DFA α1 groß in den Infofeldern.
+  const lanes: Lane[] = live ? [] : [
     { id: 'hr', label: 'HF', get: s => s.hr, lo: 90, hi: 160, pad: 5, text: v => String(Math.round(v)) },
     { id: 'cad', label: 'TF', get: s => s.cadence, lo: 70, hi: 105, pad: 5, text: v => String(Math.round(v)) },
   ];
-  if (h > 260) lanes.push({ id: 'a1', label: 'α1', get: s => s.a1, lo: 0.4, hi: 1.2, pad: 0.05, guides: [0.75, 0.5], text: v => v.toFixed(2) });
+  if (!live && h > 260) lanes.push({ id: 'a1', label: 'α1', get: s => s.a1, lo: 0.4, hi: 1.2, pad: 0.05, guides: [0.75, 0.5], text: v => v.toFixed(2) });
   const laneH = Math.max(22, body * (lanes.length > 2 ? 0.115 : 0.15));
   const powerH = Math.max(0, body - lanes.length * (laneH + GAP));
 
@@ -67,6 +103,7 @@ export function Chart({ pieces, samples, elapsed, total, ftp, live }: Props) {
   const yP = (v: number) => powerH - (Math.min(v, top) / top) * (powerH - 4);
 
   const last = samples[samples.length - 1];
+  const labels = averages(pieces, samples, elapsed, px);
   const power = trace(samples, s => s.power, x, yP, px);
   const step = tickStep(total, pw);
   const ticks = Array.from({ length: Math.floor(total / step) + 1 }, (_, i) => i * step);
@@ -106,6 +143,18 @@ export function Chart({ pieces, samples, elapsed, total, ftp, live }: Props) {
           <text class="axis" x={LEFT - 8} y={yP(ftp) + 4} text-anchor="end">FTP</text>
           <path class="line power" d={line(power)} />
           {live && last?.power != null && <text class="value" x={LEFT + pw + 10} y={Math.max(12, yP(last.power) + 5)}>{Math.round(last.power)}</text>}
+
+          {labels.map(a => {
+            const mid = x(a.start + a.dur / 2), y = yP(a.power);
+            const inside = powerH - y > 50;
+            const y0 = inside ? powerH - (a.hr == null ? 12 : 28) : Math.max(a.hr == null ? 14 : 30, y - (a.hr == null ? 14 : 30));
+            return (
+              <g key={a.start} class={`avg ${inside ? 'inside' : ''}`} text-anchor="middle">
+                <text x={mid} y={y0}>{a.count > 1 ? 'Ø ' : ''}{Math.round(a.power)} W</text>
+                {a.hr != null && <text class="avg-hr" x={mid} y={y0 + 17}>♥ {Math.round(a.hr)}</text>}
+              </g>
+            );
+          })}
 
           {lanes.map((l, i) => {
             const y0 = powerH + GAP + i * (laneH + GAP);

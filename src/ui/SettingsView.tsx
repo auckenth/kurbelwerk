@@ -55,16 +55,11 @@ export function SettingsView() {
           {state.stravaError && <p class="error">{state.stravaError}</p>}
         </section>
         <section>
-          <h2>SIM-Modus</h2>
+          <h2>Drehmoment-Modus</h2>
           <label>Trittfrequenz ohne Vorgabe (U/min)
             <input type="number" min={50} max={130} value={settings.defaultCadence}
               onChange={e => { const v = Math.round(+e.currentTarget.value); if (v >= 50 && v <= 130) save({ defaultCadence: v }); else e.currentTarget.value = String(settings.defaultCadence); }} /></label>
-          <label>Umsetzung
-            <select value={settings.simMethod} onChange={e => save({ simMethod: e.currentTarget.value as Settings['simMethod'] })}>
-              <option value="grade">Steigung (echtes Fahrgefühl)</option>
-              <option value="power">Leistungskurve (falls die Steigung ungenau ist)</option>
-            </select></label>
-          <p>Bei der Steigung passt die App das Gefälle laufend an Gang und Trainer an, bis die Zielleistung bei der Trittfrequenz stimmt.</p>
+          <p>Der Widerstand bleibt gleich, egal wie schnell du trittst. Beispiel: Ein Ziel von 200 W bei 80 U/min ergibt 250 W bei 100 U/min. Gibt die Einheit eine Trittfrequenz vor, gilt diese.</p>
         </section>
         <section>
           <h2>Demobetrieb</h2>

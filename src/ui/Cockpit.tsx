@@ -14,7 +14,7 @@ function headline(r: Runner): { title: string; detail: string } {
   const s = r.session;
   const connected = hub.trainer.status === 'connected';
   if (s.phase === 'ready') {
-    return connected ? { title: 'Lostreten zum Starten', detail: r.workout.name }
+    return connected ? { title: 'Bereit', detail: `${r.workout.name}, mit Start geht es los` }
       : { title: 'Warte auf den Rollentrainer', detail: 'Trainer einschalten oder rechts koppeln' };
   }
   if (s.phase === 'paused') {
@@ -24,7 +24,7 @@ function headline(r: Runner): { title: string; detail: string } {
   }
   if (s.planDone) return { title: 'Plan geschafft', detail: 'Locker ausrollen oder beenden' };
   const st = s.step, w = s.targetWatts, next = s.nextStep;
-  const cadence = r.mode === 'SIM' || st.cadence ? ` bei ${r.referenceCadence} U/min` : '';
+  const cadence = r.mode === 'TORQUE' || st.cadence ? ` bei ${r.referenceCadence} U/min` : '';
   const then = next ? `Danach ${next.to == null ? 'frei' : `${Math.round(next.to * s.ftp)} W`} für ${clock(next.dur)}` : 'Letzter Abschnitt';
   return { title: `${w == null ? 'Frei fahren' : `${w} W`}${cadence}`, detail: st.text ?? then };
 }
@@ -65,8 +65,8 @@ export function Cockpit({ runner: r }: { runner: Runner }) {
 
       <section class="controls">
         <div class="switch" role="radiogroup" aria-label="Widerstandsmodus">
-          {(['ERG', 'SIM'] as const).map(m => (
-            <button key={m} role="radio" aria-checked={r.mode === m} onClick={() => setMode(m)}>{m}</button>
+          {([['ERG', 'ERG'], ['TORQUE', 'Drehmoment']] as const).map(([m, label]) => (
+            <button key={m} role="radio" aria-checked={r.mode === m} onClick={() => setMode(m)}>{label}</button>
           ))}
         </div>
         <div class="transport">

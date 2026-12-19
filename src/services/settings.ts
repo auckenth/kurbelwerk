@@ -15,7 +15,6 @@ export interface Settings {
   ftpSynced: boolean;
   fields: string[];
   mode: Mode;
-  simMethod: 'grade' | 'power';
   defaultCadence: number;
   demo: boolean;
   version: number;
@@ -24,7 +23,7 @@ export interface Settings {
 const defaults: Settings = {
   icuKey: '', stravaId: '', stravaSecret: '', strava: null, trainer: null, heart: null,
   ftp: 200, ftpSynced: false, fields: ['power', 'cadence', 'hr', 'dfa', 'interval', 'tss'],
-  mode: 'ERG', simMethod: 'grade', defaultCadence: 90, demo: false, version: 2,
+  mode: 'ERG', defaultCadence: 90, demo: false, version: 3,
 };
 
 const KEY = 'settings';
@@ -36,6 +35,8 @@ const load = (): Settings => {
       const at = stored.fields.indexOf('hr') + 1;
       stored.fields.splice(at || stored.fields.length, 0, 'dfa');
     }
+    // Bis Version 2 hieß der Drehmoment-Modus SIM.
+    if (stored && stored.mode !== 'ERG') stored.mode = 'TORQUE';
     return { ...defaults, ...stored, version: defaults.version };
   } catch { return { ...defaults }; }
 };

@@ -13,6 +13,7 @@ const LINES = {
   settings: <><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="2.500" /><circle cx="8" cy="17" r="2.500" /></>,
   rides: <><circle cx="12" cy="12" r="8.500" /><path d="M12 7v5l3.500 2" /></>,
   back: <path d="M14.500 5.500 8 12l6.500 6.500" />,
+  forward: <path d="M9.500 5.500 16 12l-6.500 6.500" />,
   up: <path d="m6 14.500 6-6 6 6" />,
   down: <path d="m6 9.500 6 6 6-6" />,
   minus: <path d="M6 12h12" />,

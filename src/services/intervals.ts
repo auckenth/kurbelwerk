@@ -17,6 +17,10 @@ export const dayOffset = (n: number) => {
   return d;
 };
 
+/** Abstand in Tagen von heute zum Montag der Woche, week = 0 ist die laufende */
+export const mondayOffset = (week: number) => -((new Date().getDay() + 6) % 7) + week * 7;
+export const FIRST_WEEK = -1, LAST_WEEK = 5;
+
 /** Indoor-FTP hat Vorrang, falls sie bei intervals.icu gesetzt ist. */
 export async function fetchFtp(): Promise<number> {
   const s = await http<{ ftp?: number; indoor_ftp?: number }>(`${BASE}/sport-settings/Ride`, { headers: auth() });
@@ -35,7 +39,7 @@ export interface Plan {
 
 export async function fetchPlan(ftp: number): Promise<Plan> {
   const q = new URLSearchParams({
-    oldest: localDate(dayOffset(0)), newest: localDate(dayOffset(2)), category: 'WORKOUT', resolve: 'true',
+    oldest: localDate(dayOffset(mondayOffset(FIRST_WEEK))), newest: localDate(dayOffset(mondayOffset(LAST_WEEK) + 6)), category: 'WORKOUT', resolve: 'true',
   });
   const events = await http<IcuEvent[]>(`${BASE}/events?${q}`, { headers: auth() });
   const plan: Plan = { workouts: [], unstructured: [], fetchedAt: Date.now() };

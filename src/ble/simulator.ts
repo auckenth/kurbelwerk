@@ -1,13 +1,13 @@
-import { Command, roadPower } from '../core/control';
+import { Command, CRR, CWA } from '../core/control';
 
-/** Fahrer und Trainer für den Demobetrieb. Der Trainer rechnet absichtlich mit anderem Gewicht. */
+const roadPower = (v: number, grade: number) => v * (85 * 9.81 * (grade + CRR) + 0.5 * CWA * v * v);
+
+/** Fahrer und Trainer für den Demobetrieb. */
 export class SimulatedRider {
   command: Command = { kind: 'grade', grade: 0 };
   baseCadence = 88;
   /** Gang: m/s je U/min */
   gear = 0.1;
-  /** Modellabweichung des Trainers gegenüber unserer Annahme */
-  mismatch = 1.12;
   pedalling = true;
   /** Schwankung der Trittfrequenz, 0 = konstant */
   wobble = 1;
@@ -25,7 +25,7 @@ export class SimulatedRider {
     const v = this.cadence * this.gear;
     const goal = this.cadence < 20 ? 0 : this.command.kind === 'power'
       ? this.command.watts
-      : Math.max(0, roadPower(v, this.command.grade) * this.mismatch);
+      : Math.max(0, roadPower(v, this.command.grade));
     this.power += 0.5 * (goal - this.power);
     const jitter = this.power > 20 ? 5 * Math.sin(this.t * 1.7) + 3 * Math.sin(this.t * 2.9) : 0;
     const power = Math.max(0, Math.round(this.power + jitter));

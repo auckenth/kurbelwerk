@@ -102,35 +102,43 @@ describe('Ablauf', () => {
 });
 
 describe('Widerstandsregelung', () => {
-  const run = (method: 'grade' | 'power', watts: number, cadence: number, gear: number, mismatch = 1.15, seconds = 150) => {
-    const rider = new SimulatedRider();
-    Object.assign(rider, { baseCadence: cadence, gear, mismatch, wobble: 0 });
+  const steady = (mode: 'ERG' | 'TORQUE', watts: number, reference: number, cadence: number | null) => {
     const c = new ResistanceControl();
-    const tail: number[] = [];
-    for (let i = 0; i < seconds; i++) {
-      const r = rider.step();
-      rider.command = c.update({ mode: 'SIM', watts, cadence: 90, simMethod: method }, r);
-      if (i >= seconds - 36) tail.push(r.power);
-    }
-    return tail.reduce((a, b) => a + b) / tail.length;
+    let cmd = c.update({ mode, watts, cadence: reference }, { power: 200, cadence, speed: 8 });
+    for (let i = 0; i < 10; i++) cmd = c.update({ mode, watts, cadence: reference }, { power: 200, cadence, speed: 8 });
+    return cmd;
   };
   it('ERG hält das Ziel unabhängig von der Trittfrequenz', () => {
-    const c = new ResistanceControl();
-    for (const cadence of [60, 90, 110])
-      expect(c.update({ mode: 'ERG', watts: 250, cadence: 90, simMethod: 'grade' }, { power: 200, cadence, speed: 8 })).toEqual({ kind: 'power', watts: 250 });
+    for (const cadence of [60, 90, 110]) expect(steady('ERG', 250, 90, cadence)).toEqual({ kind: 'power', watts: 250 });
   });
-  for (const method of ['grade', 'power'] as const) {
-    it(`SIM (${method}) trifft das Ziel bei 90 U/min in jedem Gang und bei falschem Trainergewicht`, () => {
-      for (const gear of [0.07, 0.1, 0.13]) for (const m of [0.85, 1.15]) for (const w of [150, 300]) {
-        const p = run(method, w, 90, gear, m, 300);
-        expect(Math.abs(p / w - 1), `Gang ${gear}, Modell ${m}, ${w} W: ${p}`).toBeLessThan(0.06);
+  it('Drehmoment: 200 W bei 80 U/min ergeben 250 W bei 100 U/min', () => {
+    expect(steady('TORQUE', 200, 80, 80)).toEqual({ kind: 'power', watts: 200 });
+    expect(steady('TORQUE', 200, 80, 100)).toEqual({ kind: 'power', watts: 250 });
+    expect(steady('TORQUE', 200, 80, 60)).toEqual({ kind: 'power', watts: 150 });
+  });
+  it('folgt einem Wechsel der Trittfrequenz innerhalb weniger Sekunden', () => {
+    const c = new ResistanceControl();
+    const at = (cadence: number) => c.update({ mode: 'TORQUE', watts: 200, cadence: 80 }, { power: 200, cadence, speed: 8 });
+    at(80); at(100); at(100);
+    expect(Math.abs((at(100) as { watts: number }).watts - 250)).toBeLessThanOrEqual(2);
+  });
+  it('gilt am simulierten Trainer in jedem Gang', () => {
+    for (const gear of [0.07, 0.13]) {
+      const rider = new SimulatedRider();
+      Object.assign(rider, { baseCadence: 100, gear, wobble: 0 });
+      const c = new ResistanceControl();
+      const tail: number[] = [];
+      for (let i = 0; i < 80; i++) {
+        const r = rider.step();
+        rider.command = c.update({ mode: 'TORQUE', watts: 200, cadence: 80 }, r);
+        if (i >= 40) tail.push(r.power);
       }
-    });
-    it(`SIM (${method}) gibt bei höherer Trittfrequenz mehr, bei niedriger weniger Leistung`, () => {
-      expect(run(method, 220, 102, 0.1)).toBeGreaterThan(235);
-      expect(run(method, 220, 76, 0.1)).toBeLessThan(205);
-    });
-  }
+      expect(Math.abs(tail.reduce((x, y) => x + y) / tail.length - 250)).toBeLessThan(4);
+    }
+  });
+  it('hält ohne Trittfrequenz die Zielleistung', () => {
+    expect(steady('TORQUE', 200, 80, null)).toEqual({ kind: 'power', watts: 200 });
+  });
 });
 
 describe('Bluetooth-Formate', () => {

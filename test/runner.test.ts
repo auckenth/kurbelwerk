@@ -25,14 +25,31 @@ describe('Auto-Pause', () => {
   beforeEach(() => {
     vi.useFakeTimers({ now: 1_760_000_000_000 });
     hub.reading = { power: null, cadence: null, speed: null };
-    r = new Runner(workout, 250, hub as unknown as SensorHub, 'ERG', { simMethod: 'grade', defaultCadence: 90 });
+    r = new Runner(workout, 250, hub as unknown as SensorHub, 'ERG', { defaultCadence: 90 });
   });
   afterEach(() => { r.stop(); vi.useRealTimers(); });
 
-  it('startet beim Lostreten, pausiert beim Aufhören und läuft beim Weitertreten weiter', () => {
-    pass(5);
-    expect(r.session.phase).toBe('ready');
+  it('startet nur von Hand, auch wenn schon getreten wird', () => {
     hub.reading = { power: 150, cadence: 85, speed: 8 };
+    pass(30);
+    expect(r.session.phase).toBe('ready');
+    expect(r.session.samples.length).toBe(0);
+    r.togglePause();
+    pass(5);
+    expect(r.session.phase).toBe('riding');
+    expect(r.session.elapsed).toBe(5);
+  });
+  it('wartet nach dem Start aufs Lostreten', () => {
+    r.togglePause();
+    pass(10);
+    expect(r.autoPaused).toBe(true);
+    hub.reading = { power: 150, cadence: 85, speed: 8 };
+    pass(2);
+    expect(r.session.phase).toBe('riding');
+  });
+  it('pausiert beim Aufhören und läuft beim Weitertreten weiter', () => {
+    hub.reading = { power: 150, cadence: 85, speed: 8 };
+    r.togglePause();
     pass(20);
     expect(r.session.phase).toBe('riding');
     // Schwungrad läuft aus: Leistung wird noch gemeldet, die Kurbel steht
@@ -50,6 +67,7 @@ describe('Auto-Pause', () => {
   });
   it('bleibt bei gedrückter Pause stehen, auch wenn weitergetreten wird', () => {
     hub.reading = { power: 150, cadence: 85, speed: 8 };
+    r.togglePause();
     pass(5);
     r.togglePause();
     pass(10);
@@ -61,6 +79,7 @@ describe('Auto-Pause', () => {
   });
   it('funktioniert mit Trainern, die nie eine Trittfrequenz melden', () => {
     hub.reading = { power: 150, cadence: 0, speed: 8 };
+    r.togglePause();
     pass(5);
     expect(r.session.phase).toBe('riding');
     hub.reading = { power: 0, cadence: 0, speed: 0 };
