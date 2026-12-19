@@ -15,6 +15,8 @@ export class SimulatedRider {
   private power = 0;
   private cadence = 0;
   private hr = 92;
+  private drift = 0;
+  private lastNoise = 0;
 
   step() {
     this.t++;
@@ -30,7 +32,12 @@ export class SimulatedRider {
     this.hr += 0.025 * (95 + this.power * 0.27 - this.hr);
     const rr: number[] = [];
     for (let sum = 0; sum + 30000 / this.hr < 1000;) {
-      const x = 60000 / this.hr + 14 * Math.sin(this.t * 0.9 + sum);
+      // Mit steigender Belastung verliert die Schlagfolge ihre Korrelation, α1 sinkt.
+      const load = Math.min(1, Math.max(0, (this.hr - 110) / 60));
+      const noise = Math.random() - 0.5;
+      this.drift = 0.96 * this.drift + 5 * (1 - load) * (Math.random() - 0.5);
+      const x = 60000 / this.hr + this.drift + 6 * noise - 5 * load * this.lastNoise;
+      this.lastNoise = noise;
       rr.push(x);
       sum += x;
     }

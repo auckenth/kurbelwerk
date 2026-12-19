@@ -3,6 +3,7 @@ import { PowerStats } from '../core/metrics';
 import type { Piece } from '../core/session';
 import { Ride, Service, SERVICE_NAME, SERVICES, upload, UploadState } from '../services/rides';
 import { Chart } from './Chart';
+import { Icon } from './Icon';
 import { clock, Dialog, Header } from './parts';
 import { changed, go, removeRide, useApp } from './state';
 
@@ -46,15 +47,17 @@ export function RideView({ id }: { id: string }) {
   if (!ride || !calc) return <main><Header title="Fahrt nicht gefunden" /></main>;
   const { s, pieces } = calc;
   const hr = ride.samples.flatMap(x => x.hr ?? []);
+  const a1 = ride.samples.flatMap(x => x.a1 ?? []);
   const numbers: [string, string][] = [
     ['Fahrzeit', clock(ride.samples.length)], ['TSS', String(Math.round(s.tss(ride.ftp)))],
     ['Durchschnitt', `${Math.round(s.avg)} W`], ['Normalized Power', `${Math.round(s.np)} W`],
     ['Arbeit', `${Math.round(s.kj)} kJ`], ['Herzfrequenz', hr.length ? `${Math.round(hr.reduce((a, b) => a + b, 0) / hr.length)} bpm` : '--'],
+    ['DFA α1', a1.length ? (a1.reduce((a, b) => a + b, 0) / a1.length).toFixed(2) : '--'],
     ['HRV-Daten', ride.rr.length ? `${ride.rr.length} Schläge` : 'keine'],
   ];
   return (
     <main class="ride">
-      <Header title={ride.name}><button class="danger" onClick={() => setAsk(true)}>Löschen</button></Header>
+      <Header title={ride.name}><button class="round quiet" aria-label="Fahrt löschen" onClick={() => setAsk(true)}><Icon name="trash" /></button></Header>
       <div class="ride-top">
         <dl>{numbers.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
         <div class="uploads">{SERVICES.map(x => <UploadRow key={x} ride={ride} service={x} />)}</div>

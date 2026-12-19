@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { DeviceState, Found, Role } from '../ble/hub';
 import type { Piece } from '../core/session';
 import { expand, Workout, zone } from '../core/workout';
+import { Icon } from './Icon';
 import { connect, forget, go, hub } from './state';
 
 export const clock = (s: number) => {
@@ -37,9 +38,10 @@ export function Preview({ workout }: { workout: Workout }) {
         {w > 0 && steps.map((s, i) => {
           const x0 = (t / total) * w; t += s.dur;
           const x1 = (t / total) * w;
-          const gap = x1 - x0 > 4 ? 1 : 0;
+          const gap = x1 - x0 > 4 ? 2 : 0;
+          const r = s.from === s.to && x1 - x0 > 8 ? 3 : 0;
           const avg = s.from == null || s.to == null ? null : (s.from + s.to) / 2;
-          return <path key={i} d={`M${x0},${h}V${y(s.from)}L${x1 - gap},${y(s.to)}V${h}Z`} fill={zoneColor(avg)} />;
+          return <path key={i} d={`M${x0},${h}V${y(s.from) + r}q0,${-r} ${r},${-r}L${x1 - gap - r},${y(s.to)}q${r},0 ${r},${r}V${h}Z`} fill={zoneColor(avg)} />;
         })}
         <line x1={0} x2={w} y1={y(1)} y2={y(1)} class="ftp-line" />
       </svg>
@@ -65,14 +67,8 @@ const ROLE_NAME: Record<Role, string> = { trainer: 'Rollentrainer', heart: 'HF-S
 const statusText = (d: DeviceState) =>
   d.status === 'connected' ? 'verbunden' : d.status === 'connecting' ? 'wird gesucht' : 'nicht gekoppelt';
 
-function StatusMark({ status }: { status: DeviceState['status'] }) {
-  return (
-    <svg class={`mark ${status}`} viewBox="0 0 16 16" aria-hidden="true">
-      {status === 'connected' ? <><circle cx="8" cy="8" r="7" /><path d="M4.8 8.2l2.2 2.3 4.2-4.8" /></>
-        : status === 'connecting' ? <circle cx="8" cy="8" r="6" />
-          : <><circle cx="8" cy="8" r="6" /><path d="M4 12L12 4" /></>}
-    </svg>
-  );
+function Glyph({ role, status }: { role: Role; status: DeviceState['status'] }) {
+  return <span class={`glyph ${status}`}><Icon name={role} /><i /></span>;
 }
 
 /** Verbindungsstatus; Tippen öffnet die Gerätesuche */
@@ -81,10 +77,9 @@ export function SensorButton({ role, compact }: { role: Role; compact?: boolean 
   const d = hub[role];
   return (
     <>
-      <button class={`sensor ${compact ? 'compact' : ''}`} onClick={() => setOpen(true)} aria-label={`${ROLE_NAME[role]}: ${statusText(d)}`}>
-        <StatusMark status={d.status} />
-        <span><b>{compact ? (role === 'trainer' ? 'Trainer' : 'HF') : ROLE_NAME[role]}</b>
-          {!compact && <small>{d.status === 'connected' ? d.device?.name : statusText(d)}</small>}</span>
+      <button class="sensor" onClick={() => setOpen(true)} aria-label={`${ROLE_NAME[role]}: ${statusText(d)}`}>
+        <Glyph role={role} status={d.status} />
+        {!compact && <span>{ROLE_NAME[role]}<small>{d.status === 'connected' ? d.device?.name : statusText(d)}</small></span>}
       </button>
       {open && <DeviceDialog role={role} onClose={() => setOpen(false)} />}
     </>
@@ -105,7 +100,7 @@ function DeviceDialog({ role, onClose }: { role: Role; onClose: () => void }) {
   return (
     <Dialog title={ROLE_NAME[role]} onClose={onClose}>
       {d.device && (
-        <div class="row"><StatusMark status={d.status} /><span class="grow"><b>{d.device.name}</b><small>{statusText(d)}</small></span>
+        <div class="row"><Glyph role={role} status={d.status} /><span class="grow"><b>{d.device.name}</b><small>{statusText(d)}</small></span>
           {!hub.demo && <button onClick={() => forget(role)}>Entfernen</button>}</div>
       )}
       {role === 'trainer' && hub.controlError && <p class="error">{hub.controlError}. Andere Trainings-Apps schließen, die den Trainer steuern.</p>}
@@ -124,7 +119,7 @@ function DeviceDialog({ role, onClose }: { role: Role; onClose: () => void }) {
 export function Header({ title, children }: { title: string; children?: ComponentChildren }) {
   return (
     <header class="bar">
-      <button onClick={() => go({ name: 'home' })}>Zurück</button>
+      <button class="round" aria-label="Zurück" onClick={() => go({ name: 'home' })}><Icon name="back" /></button>
       <h1>{title}</h1>
       <div class="grow" />
       {children}

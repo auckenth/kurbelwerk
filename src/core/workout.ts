@@ -145,6 +145,18 @@ export const expand = (blocks: Block[]): Step[] =>
 
 export const duration = (w: Workout) => expand(w.blocks).reduce((a, s) => a + s.dur, 0);
 
+/** Hauptteil: der Wiederholungsblock mit der meisten Arbeitszeit */
+export function mainSet(w: Workout): { reps: number; step: Step } | null {
+  let best: { reps: number; step: Step } | null = null;
+  for (const b of w.blocks) {
+    if (!b.repeat) continue;
+    const step = b.steps.reduce((a, s) => ((s.to ?? 0) > (a.to ?? 0) ? s : a));
+    if (step.to == null) continue;
+    if (!best || b.reps * step.dur > best.reps * best.step.dur) best = { reps: b.reps, step };
+  }
+  return best;
+}
+
 /** Annahme für Abschnitte ohne Leistungsziel */
 export const FREE_FRACTION = 0.5;
 

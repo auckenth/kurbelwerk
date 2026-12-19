@@ -1,10 +1,12 @@
 import type { SensorHub } from '../ble/hub';
 import { Mode, ResistanceControl, SimMethod } from './control';
+import { Dfa, dfaAlpha1, recentBeats } from './dfa';
 import { rmssd } from './metrics';
 import { Session } from './session';
 import type { Workout } from './workout';
 
-const AUTO_PAUSE_S = 4;
+/** So lange darf die Kurbel stehen, bevor die Einheit pausiert. */
+const AUTO_PAUSE_S = 3;
 const MAX_GAP_S = 5;
 
 /** Verbindet Einheit, Sensoren und Widerstandsregelung im Sekundentakt. */
@@ -17,6 +19,9 @@ export class Runner {
   private control = new ResistanceControl();
   private lastSecond = Math.floor(Date.now() / 1000);
   private idle = 0;
+  private cadenceSeen = false;
+  /** Wird alle 5 s aus den letzten zwei Minuten berechnet */
+  dfa: Dfa | null = null;
   private timer: ReturnType<typeof setInterval>;
   onTick: () => void = () => {};
 
@@ -36,6 +41,7 @@ export class Runner {
   }
 
   get referenceCadence() { return this.session.step.cadence ?? this.opts.defaultCadence; }
+  get autoPaused() { return this.session.phase === 'paused' && !this.manualPause; }
   get hrv() { return rmssd(this.rr.slice(-60).map(x => x[1])); }
 
   poll() {
@@ -53,11 +59,18 @@ export class Runner {
     const s = this.session;
     if (s.phase === 'ended') return;
     const r = this.hub.reading;
-    if ((r.cadence ?? 0) > 25 || (r.power ?? 0) > 25) {
+    if ((r.cadence ?? 0) > 25) this.cadenceSeen = true;
+    // Die Leistung zählt nur ohne Trittfrequenz, denn ein auslaufendes Schwungrad meldet noch Watt.
+    const pedalling = this.cadenceSeen && r.cadence != null ? r.cadence > 25 : (r.power ?? 0) > 25;
+    if (pedalling) {
       this.idle = 0;
       if (!this.manualPause) s.ride();
     } else if (++this.idle >= AUTO_PAUSE_S) s.pause();
-    s.tick({ ts, power: r.power, cadence: r.cadence, speed: r.speed, hr: this.hub.heartRate });
+    if (ts % 5 === 0) {
+      const beats = s.phase === 'riding' ? recentBeats(this.rr) : null;
+      this.dfa = beats && dfaAlpha1(beats);
+    }
+    s.tick({ ts, a1: this.dfa?.alpha ?? null, power: r.power, cadence: r.cadence, speed: r.speed, hr: this.hub.heartRate });
     this.steer();
   }
 

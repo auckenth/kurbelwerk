@@ -9,6 +9,8 @@ export interface Sample {
   hr: number | null;
   speed: number | null;
   target: number | null;
+  /** DFA α1 der letzten zwei Minuten */
+  a1?: number | null;
 }
 
 /** Abschnitt auf der Zeitachse, Leistung in Watt */
@@ -106,13 +108,32 @@ export class Session {
     };
   }
 
-  private advance(ts: number) {
+  /** Zurück an den Anfang des vorhergehenden Abschnitts; im ersten Abschnitt an dessen Anfang. */
+  previous() {
+    if (this.phase === 'ended') return;
+    this.leaveStep(this.now());
+    if (this.planDone) {
+      this.planDone = false;
+      this.b = this.blocks.length;
+    } else if (this.s > 0) { this.s--; return; }
+    else if (this.r > 0) { this.r--; this.s = this.blocks[this.b].steps.length - 1; return; }
+    if (this.b === 0) return;
+    const b = this.blocks[--this.b];
+    this.r = b.reps - 1;
+    this.s = b.steps.length - 1;
+  }
+
+  private leaveStep(ts: number) {
     const p = this.closePiece();
     if (p) this.donePieces.push(p);
     this.pieceStart = this.elapsed;
     this.closeLap(ts);
     this.t = 0;
     this.pieceT = 0;
+  }
+
+  private advance(ts: number) {
+    this.leaveStep(ts);
     const b = this.blocks[this.b];
     if (++this.s < b.steps.length) return;
     this.s = 0;

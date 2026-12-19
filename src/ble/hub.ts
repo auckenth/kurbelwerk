@@ -27,6 +27,7 @@ export class SensorHub {
   private cadenceAt = 0;
   private ftmsCadence = false;
   private crank: P.CrankData | null = null;
+  private crankAt = 0;
   private hr: number | null = null;
   private hrAt = 0;
   private generation = { trainer: 0, heart: 0 };
@@ -146,7 +147,9 @@ export class SensorHub {
       if (!c) return;
       if (this.crank) {
         const rpm = P.crankCadence(this.crank, c);
-        if (rpm != null && rpm < 250) { this.bike.cadence = rpm; this.cadenceAt = Date.now(); }
+        if (rpm != null && rpm < 250) { this.bike.cadence = rpm; this.cadenceAt = this.crankAt = Date.now(); }
+        // Steht die Kurbel, wiederholt der Trainer nur den letzten Zählerstand.
+        else if (rpm == null && Date.now() - this.crankAt > 2000) { this.bike.cadence = 0; this.cadenceAt = Date.now(); }
       }
       this.crank = c;
     }).catch(() => {});

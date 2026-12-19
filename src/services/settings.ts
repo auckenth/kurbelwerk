@@ -18,17 +18,26 @@ export interface Settings {
   simMethod: 'grade' | 'power';
   defaultCadence: number;
   demo: boolean;
+  version: number;
 }
 
 const defaults: Settings = {
   icuKey: '', stravaId: '', stravaSecret: '', strava: null, trainer: null, heart: null,
-  ftp: 200, ftpSynced: false, fields: ['power', 'cadence', 'hr', 'interval', 'tss'],
-  mode: 'ERG', simMethod: 'grade', defaultCadence: 90, demo: false,
+  ftp: 200, ftpSynced: false, fields: ['power', 'cadence', 'hr', 'dfa', 'interval', 'tss'],
+  mode: 'ERG', simMethod: 'grade', defaultCadence: 90, demo: false, version: 2,
 };
 
 const KEY = 'settings';
 const load = (): Settings => {
-  try { return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return { ...defaults }; }
+  try {
+    const stored = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Settings> | null;
+    // Version 2 bringt das Feld DFA α1 in eine bestehende Auswahl ein.
+    if (stored?.fields && !stored.version && !stored.fields.includes('dfa') && stored.fields.length < 8) {
+      const at = stored.fields.indexOf('hr') + 1;
+      stored.fields.splice(at || stored.fields.length, 0, 'dfa');
+    }
+    return { ...defaults, ...stored, version: defaults.version };
+  } catch { return { ...defaults }; }
 };
 export const settings: Settings = load();
 export function saveSettings(patch: Partial<Settings>) {

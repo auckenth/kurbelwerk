@@ -32,7 +32,8 @@ Die APK liegt danach unter `android/app/build/outputs/apk/debug/`.
 - **SIM, Steigung**: Die App schätzt den Gang aus Geschwindigkeit und Trittfrequenz, berechnet die Steigung, bei der das Ziel bei der Referenztrittfrequenz anliegt, und regelt Modellfehler des Trainers langsam aus.
 - **SIM, Leistungskurve**: Ersatz für Trainer mit ungenauer Simulation. Das ERG-Ziel folgt der Trittfrequenz.
 - **FTP-Anpassung** ändert nur die Ziele der restlichen Einheit. TSS rechnet weiter mit der FTP von intervals.icu.
-- **Start und Pause** folgen dem Treten. Nach dem Plan läuft die Aufzeichnung mit 50 % FTP weiter, bis die Einheit beendet wird.
+- **Start und Pause** folgen dem Treten: Steht die Kurbel drei Sekunden, pausiert die Einheit, beim Weitertreten läuft sie weiter. Eine gedrückte Pause bleibt, bis Start gedrückt wird. Nach dem Plan läuft die Aufzeichnung mit 50 % FTP weiter, bis die Einheit beendet wird.
+- **DFA α1** wird alle 5 s aus den letzten zwei Minuten RR-Intervallen berechnet (Boxgrößen 4 bis 16) und beginnt nach einer Pause neu. Die Grenzen 0,75 und 0,5 sind übliche Richtwerte, keine persönlichen Schwellen.
 - Fahrten werden alle 15 s lokal gesichert. Fehlgeschlagene Uploads werden beim nächsten Start wiederholt.
 
 ## Aufbau
