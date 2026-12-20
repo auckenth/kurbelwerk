@@ -200,8 +200,8 @@ export class SensorHub {
   startDemo() {
     this.demo = true;
     const sim = (this.sim = new SimulatedRider());
-    this.trainer = { status: 'connected', device: { id: 'demo-trainer', name: 'Demo-Trainer' } };
-    this.heart = { status: 'connected', device: { id: 'demo-hr', name: 'Demo-Brustgurt' } };
+    this.trainer = { status: 'connected', device: { id: 'demo-trainer', name: 'Demo trainer' } };
+    this.heart = { status: 'connected', device: { id: 'demo-hr', name: 'Demo chest strap' } };
     setInterval(() => {
       const r = sim.step();
       this.bike = { power: r.power, cadence: r.cadence, speed: r.speed };

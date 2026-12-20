@@ -1,8 +1,30 @@
 # Kurbelwerk
 
-Android app (Capacitor, TypeScript, Preact) for riding planned intervals.icu workouts on an FTMS smart trainer.
+Android app (Capacitor, TypeScript, Preact) for riding planned intervals.icu workouts on an FTMS smart trainer. It loads your plan and FTP from intervals.icu, controls the resistance and uploads the ride, including heart rate variability, to intervals.icu and Strava.
+
+![Riding a threshold workout](docs/ride.png)
+
+![Calendar with planned workouts](docs/calendar.png)
+
+The screenshots show the demo mode with simulated data.
+
+## Supported trainers
+
+The app controls trainers through the Bluetooth standard FTMS (Fitness Machine Service), which most current smart trainers support. So far it has only been tested on a single trainer, so reports about other models are welcome.
+
+For Tacx it depends on the model, according to [Garmin's compatibility table](https://developer.garmin.com/tacx-trainer/overview):
+
+| Tacx model | FTMS control |
+| --- | --- |
+| NEO 3M, NEO Bike Plus, FLUX 2, FLUX S | Yes |
+| NEO Bike Smart | With firmware 4.5.0 or later |
+| NEO 2T, NEO 2, NEO, Flow, Vortex, Bushido, Genius, Magnum, Alpine | No |
+
+Trainers that only support ANT+ do not work. Heart rate sensors need standard Bluetooth heart rate; DFA α1 also requires RR intervals, which chest straps usually provide.
 
 ## Setup
+
+There is no ready-made APK to download; build the app as described under [Development](#development).
 
 1. **intervals.icu**: copy the API key from the settings ("Developer Settings") and enter it in the app.
 2. **Strava**: create your own application at <https://www.strava.com/settings/api> (requires a Strava subscription) with the callback domain `localhost`. Enter the client ID and client secret in the app and connect.
@@ -19,16 +41,13 @@ Each language has its own file in `src/i18n`. `de.ts` defines which texts exist,
 ## Development
 
 ```powershell
+npm install
 npm run dev          # in the browser; http://localhost:5173/?demo simulates sensors and plan
 npm test             # session flow, resistance control, Bluetooth formats, FIT file, uploads, languages
 npm run android:apk  # requires JDK 21 and the Android SDK (platform 37)
 ```
 
-On the development machine, Java and the SDK are located in `dev-tools` in the user's home folder. Set this in the same terminal before building the APK:
-
-```powershell
-$env:JAVA_HOME = (Get-Item "$HOME\dev-tools\jdk\jdk-21*").FullName
-```
+`JAVA_HOME` must point to the JDK and `ANDROID_HOME` to the Android SDK (or set `sdk.dir` in `android/local.properties`).
 
 The APK is then written to `android/app/build/outputs/apk/debug/`.
 
@@ -52,3 +71,10 @@ The APK is then written to `android/app/build/outputs/apk/debug/`.
 | `src/i18n` | Texts in all languages |
 | `src/ui` | User interface |
 | `icon` | App icon as SVG and PNG |
+| `docs` | Screenshots |
+
+## License
+
+The source code is available under the [MIT License](LICENSE). Dependencies keep their own licenses. In particular, FIT files are written with the Garmin FIT SDK, which is installed through npm and is subject to Garmin's FIT Protocol License Agreement. Check its terms before distributing builds of the app.
+
+Kurbelwerk is an independent project and is not affiliated with or endorsed by intervals.icu, Strava, Garmin or any trainer manufacturer. All names and trademarks belong to their owners. DFA α1 and all other values are for training purposes only and are not medical advice.
