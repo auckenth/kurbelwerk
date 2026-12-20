@@ -14,7 +14,7 @@ export interface UploadState {
   url?: string;
   error?: string;
   uploadId?: string;
-  /** Fehler, bei dem ein neuer Versuch ohne Zutun sinnvoll ist (Netz, Überlastung) */
+  /** Error for which an automatic retry makes sense (network, overload) */
   retry?: boolean;
 }
 
@@ -22,15 +22,15 @@ export interface Ride {
   id: string;
   name: string;
   eventId?: number;
-  /** Unix-Zeit in Sekunden */
+  /** Unix time in seconds */
   start: number;
   ftp: number;
   demo: boolean;
-  /** false, solange gefahren wird; nach einem Absturz lässt sich die Fahrt so noch abschließen */
+  /** false while riding; this way the ride can still be completed after a crash */
   finished: boolean;
   samples: Sample[];
   laps: Lap[];
-  /** [Unix-Zeit in s, RR in ms] */
+  /** [Unix time in s, RR in ms] */
   rr: [number, number][];
   uploads: Record<Service, UploadState>;
 }
@@ -63,7 +63,7 @@ export const initialUploads = (demo: boolean): Ride['uploads'] => ({
 
 const busy = new Set<string>();
 
-/** Lädt zu einem Dienst hoch. Die Fahrt bleibt lokal gespeichert, bis sie gelöscht wird. */
+/** Uploads to one service. The ride stays stored locally until it is deleted. */
 export async function upload(ride: Ride, service: Service, changed: () => void) {
   const key = `${ride.id}/${service}`;
   if (ride.demo || busy.has(key) || ride.uploads[service].state === 'done') return;
@@ -88,13 +88,13 @@ const temporary = (e: unknown) => e instanceof HttpError ? e.status === 429 || e
 export const uploadAll = (ride: Ride, changed: () => void) =>
   Promise.all(SERVICES.filter(s => ride.uploads[s].state !== 'off').map(s => upload(ride, s, changed)));
 
-/** Dienste, die seit dem Start der Fahrt verbunden wurden, ebenfalls einplanen */
+/** Also schedule services that were connected after the ride was started */
 export function scheduleUploads(ride: Ride) {
   const now = initialUploads(ride.demo);
   for (const s of SERVICES) if (ride.uploads[s].state === 'off') ride.uploads[s] = now[s];
 }
 
-/** Offenes und vorübergehend Gescheitertes nachholen */
+/** Retry whatever is pending or has failed temporarily */
 export const retryPending = (ride: Ride, changed: () => void) =>
   Promise.all(SERVICES.filter(s => {
     const u = ride.uploads[s];

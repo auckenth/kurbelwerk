@@ -1,29 +1,29 @@
-/** Trainingsmodell und Import der strukturierten Einheit von intervals.icu. */
+/** Workout model and import of the structured workout from intervals.icu. */
 
 export interface Step {
-  /** Sekunden */
+  /** Seconds */
   dur: number;
-  /** Zielleistung als Anteil der FTP am Anfang und Ende; null = ohne Leistungsziel */
+  /** Target power as a fraction of FTP at the start and end; null = no power target */
   from: number | null;
   to: number | null;
-  /** Zieltrittfrequenz, falls vorgegeben */
+  /** Target cadence, if specified */
   cadence?: number;
   text?: string;
 }
 
 export interface Block {
   reps: number;
-  /** Nur bei Wiederholungsblöcken lässt sich die Anzahl ändern. */
+  /** The number of repeats can only be changed for repeat blocks. */
   repeat: boolean;
   steps: Step[];
 }
 
 export interface Workout {
   id: string;
-  /** Kalender-ID bei intervals.icu, für die Zuordnung der Fahrt */
+  /** Calendar ID at intervals.icu, used to pair the ride */
   eventId?: number;
   name: string;
-  /** Lokales Datum YYYY-MM-DD */
+  /** Local date YYYY-MM-DD */
   date: string;
   description?: string;
   load?: number;
@@ -64,7 +64,7 @@ function target(s: DocStep, ftp: number): [number, number] | null {
 }
 
 function convertStep(s: DocStep, ftp: number): Step | null {
-  // Reine Distanzschritte werden auf der Rolle mit 30 km/h in Zeit umgerechnet.
+  // On the trainer, distance-only steps are converted to time at 30 km/h.
   const dur = Math.round(s.duration ?? (s.distance ? s.distance / (30 / 3.6) : 0));
   if (dur <= 0) return null;
   const t = target(s, ftp);
@@ -91,7 +91,7 @@ const sameStep = (a: Step, b: Step) =>
   a.dur === b.dur && a.cadence === b.cadence &&
   Math.abs((a.from ?? -1) - (b.from ?? -1)) < 0.006 && Math.abs((a.to ?? -1) - (b.to ?? -1)) < 0.006;
 
-/** Fasst einzeln ausgeschriebene Wiederholungen (A B A B A B) zu einem Block zusammen. */
+/** Folds repeats that are written out one by one (A B A B A B) into a single block. */
 export function foldRepeats(steps: Step[]): Block[] {
   const out: Block[] = [];
   let i = 0;
@@ -134,7 +134,7 @@ export function fromIntervals(ev: IcuEvent, fallbackFtp: number): Workout | null
   flush();
   if (!blocks.length) return null;
   return {
-    id: `icu-${ev.id}`, eventId: ev.id, name: ev.name || 'Einheit',
+    id: `icu-${ev.id}`, eventId: ev.id, name: ev.name ?? '',
     date: ev.start_date_local.slice(0, 10), description: ev.description,
     load: ev.icu_training_load, blocks,
   };
@@ -148,8 +148,8 @@ export const duration = (w: Workout) => expand(w.blocks).reduce((a, s) => a + s.
 export interface Bar { dur: number; frac: number | null }
 
 /**
- * Vereinfachtes Profil für kleine Vorschaubilder: Rampen werden flach, sehr kurze
- * Abschnitte (z. B. 40/20) zu einem Balken auf Höhe der Belastung zusammengefasst.
+ * Simplified profile for small previews: ramps become flat, and very short segments
+ * (such as 40/20) are merged into one bar at the height of the work intervals.
  */
 export function outline(w: Workout): Bar[] {
   const steps = expand(w.blocks);
@@ -168,7 +168,7 @@ export function outline(w: Workout): Bar[] {
   return out.map(({ dur, frac }) => ({ dur, frac }));
 }
 
-/** Annahme für Abschnitte ohne Leistungsziel */
+/** Assumption for segments without a power target */
 export const FREE_FRACTION = 0.5;
 
 export function fractionAt(s: Step, t: number): number | null {
@@ -176,7 +176,7 @@ export function fractionAt(s: Step, t: number): number | null {
   return s.from + (s.to - s.from) * Math.min(1, Math.max(0, t / s.dur));
 }
 
-/** Leistungszone 1 bis 7 nach Coggan */
+/** Power zone 1 to 7 according to Coggan */
 export function zone(f: number): number {
   return f < 0.555 ? 1 : f < 0.755 ? 2 : f < 0.905 ? 3 : f < 1.055 ? 4 : f < 1.205 ? 5 : f < 1.505 ? 6 : 7;
 }

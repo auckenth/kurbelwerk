@@ -19,10 +19,10 @@ const UNITS: Record<string, [string, number, Block[]]> = {
   sweet: ['Sweet Spot 2 × 15 + Grundlage', 106, [...one(st(15, 0.5, 0.75)), rep(2, st(15, 0.9), st(5, 0.55)), ...one(st(50, 0.66), st(15, 0.55))]],
   easy: ['Locker 1 h', 36, one(st(10, 0.5, 0.6), st(45, 0.62), st(5, 0.5))],
 };
-/** Abstand zu heute, Einheit */
+/** Offset from today in days, workout */
 const DAYS: [number, string][] = [[-4, 'easy'], [-2, 'sweet'], [-1, 'easy'], [0, 'threshold'], [1, 'short'], [3, 'base'], [4, 'easy'], [5, 'sweet'], [7, 'base'], [8, 'threshold'], [10, 'short'], [12, 'easy']];
 
-/** Beispielplan für den Demobetrieb */
+/** Sample plan for demo mode */
 export function demoPlan(): Plan {
   return {
     fetchedAt: Date.now(), unstructured: [],

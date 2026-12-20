@@ -31,8 +31,8 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout'], shouldAdvanceTime: true, advanceTimeDelta: 2000 });
 });
 
-describe('Hochladen', () => {
-  it('lädt zu beiden Diensten hoch und ordnet die geplante Einheit zu', async () => {
+describe('Upload', () => {
+  it('uploads to both services and pairs the planned workout', async () => {
     let polls = 0;
     respond = r => r.url.includes('intervals.icu') ? { status: 200, data: { id: 'i99' } }
       : r.method === 'POST' ? { status: 201, data: { id: 7, id_str: '7', error: null, activity_id: null } }
@@ -48,7 +48,7 @@ describe('Hochladen', () => {
     expect((await loadRides())[0].uploads.strava.state).toBe('done');
   });
 
-  it('lädt nach einem Abbruch der Strava-Abfrage nicht doppelt hoch', async () => {
+  it('does not upload twice after an interrupted Strava status check', async () => {
     respond = r => { if (r.method === 'POST') return { status: 201, data: { id: 7, id_str: '7', error: null, activity_id: null } }; throw new Error('offline'); };
     const r = ride();
     await upload(r, 'strava', () => {});
@@ -59,7 +59,7 @@ describe('Hochladen', () => {
     expect(calls.filter(c => c.method === 'POST').length).toBe(1);
   });
 
-  it('erkennt Duplikate bei Strava als erledigt', async () => {
+  it('treats Strava duplicates as done', async () => {
     respond = r => r.method === 'POST' ? { status: 201, data: { id: 8, error: null, activity_id: null } }
       : { status: 200, data: { id: 8, error: 'x.fit duplicate of activity 21234316', activity_id: null } };
     const r = ride();
@@ -67,7 +67,7 @@ describe('Hochladen', () => {
     expect(r.uploads.strava.url).toContain('21234316');
   });
 
-  it('erneuert ein abgelaufenes Strava-Token und speichert das neue', async () => {
+  it('renews an expired Strava token and stores the new one', async () => {
     saveSettings({ strava: { access: 'alt', refresh: 'r1', expires: 0 } });
     respond = r => r.url.endsWith('/oauth/token') ? { status: 200, data: { access_token: 'neu', refresh_token: 'r2', expires_at: hour() } }
       : r.method === 'POST' ? { status: 201, data: { id: 9, error: null, activity_id: null } } : { status: 200, data: { id: 9, error: null, activity_id: 777777 } };
@@ -76,7 +76,7 @@ describe('Hochladen', () => {
     expect(calls[1].headers.Authorization).toBe('Bearer neu');
   });
 
-  it('behält die Fahrt bei Fehlern und meldet falsche Zugangsdaten', async () => {
+  it('keeps the ride on errors and reports wrong credentials', async () => {
     respond = () => ({ status: 401, data: '' });
     const r = ride();
     await saveRide(r);
@@ -87,7 +87,7 @@ describe('Hochladen', () => {
 });
 
 describe('intervals.icu', () => {
-  it('lädt FTP und nur steuerbare Radeinheiten', async () => {
+  it('loads FTP and only cycling workouts that can control the trainer', async () => {
     respond = r => r.url.includes('sport-settings') ? { status: 200, data: { ftp: 270, indoor_ftp: 260 } } : { status: 200, data: [
       { id: 1, type: 'Ride', name: 'A', start_date_local: '2026-12-19T00:00:00', workout_doc: { ftp: 260, steps: [{ duration: 60, power: { value: 50, units: '%ftp' } }] } },
       { id: 2, type: 'Run', name: 'B', start_date_local: '2026-12-19T00:00:00', workout_doc: { steps: [{ duration: 60 }] } },

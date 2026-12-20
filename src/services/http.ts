@@ -1,9 +1,10 @@
 import { CapacitorHttp } from '@capacitor/core';
+import { T } from '../i18n';
 
 export class HttpError extends Error {
   constructor(readonly status: number, readonly data: unknown) { super(`HTTP ${status}`); }
 }
-/** Fehler mit einem Text, der direkt angezeigt werden darf */
+/** Error whose text may be shown to the user as is */
 export class UserError extends Error {}
 
 type Part = { key: string; value: string } | { key: string; file: Uint8Array; fileName: string };
@@ -21,7 +22,7 @@ export interface HttpOptions {
   parts?: Part[];
 }
 
-/** Läuft auf Android nativ und damit ohne CORS-Beschränkung. */
+/** Runs natively on Android and therefore without CORS restrictions. */
 export async function http<T>(url: string, o: HttpOptions = {}): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json', ...o.headers };
   let data: unknown;
@@ -40,7 +41,7 @@ export async function http<T>(url: string, o: HttpOptions = {}): Promise<T> {
     url, method: o.method ?? 'GET', headers, data, dataType, connectTimeout: 15000, readTimeout: 60000,
   });
   let body: unknown = r.data;
-  if (typeof body === 'string') { try { body = JSON.parse(body); } catch { /* Text bleibt Text */ } }
+  if (typeof body === 'string') { try { body = JSON.parse(body); } catch { /* text stays text */ } }
   if (r.status < 200 || r.status >= 300) throw new HttpError(r.status, body);
   return body as T;
 }
@@ -48,9 +49,9 @@ export async function http<T>(url: string, o: HttpOptions = {}): Promise<T> {
 export function explain(e: unknown, service: string): string {
   if (e instanceof UserError) return e.message;
   if (e instanceof HttpError) {
-    if (e.status === 401 || e.status === 403) return `${service} lehnt die Anmeldung ab. Zugangsdaten in den Einstellungen prüfen.`;
-    if (e.status === 429) return `${service} nimmt gerade keine Anfragen mehr an. Später erneut versuchen.`;
-    return `${service} antwortet mit Fehler ${e.status}.`;
+    if (e.status === 401 || e.status === 403) return T.errors.auth(service);
+    if (e.status === 429) return T.errors.busy(service);
+    return T.errors.status(service, e.status);
   }
-  return `${service} ist nicht erreichbar. Internetverbindung prüfen.`;
+  return T.errors.offline(service);
 }

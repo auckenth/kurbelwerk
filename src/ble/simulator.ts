@@ -2,14 +2,14 @@ import { Command, CRR, CWA } from '../core/control';
 
 const roadPower = (v: number, grade: number) => v * (85 * 9.81 * (grade + CRR) + 0.5 * CWA * v * v);
 
-/** Fahrer und Trainer für den Demobetrieb. */
+/** Rider and trainer for demo mode. */
 export class SimulatedRider {
   command: Command = { kind: 'grade', grade: 0 };
   baseCadence = 88;
-  /** Gang: m/s je U/min */
+  /** Gear: m/s per rpm */
   gear = 0.1;
   pedalling = true;
-  /** Schwankung der Trittfrequenz, 0 = konstant */
+  /** Cadence variation, 0 = constant */
   wobble = 1;
   private t = 0;
   private power = 0;
@@ -32,7 +32,7 @@ export class SimulatedRider {
     this.hr += 0.025 * (95 + this.power * 0.27 - this.hr);
     const rr: number[] = [];
     for (let sum = 0; sum + 30000 / this.hr < 1000;) {
-      // Mit steigender Belastung verliert die Schlagfolge ihre Korrelation, α1 sinkt.
+      // With increasing load the beats lose their correlation and α1 drops.
       const load = Math.min(1, Math.max(0, (this.hr - 110) / 60));
       const noise = Math.random() - 0.5;
       this.drift = 0.96 * this.drift + 5 * (1 - load) * (Math.random() - 0.5);

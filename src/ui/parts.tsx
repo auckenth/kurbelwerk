@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { DeviceState, Found, Role } from '../ble/hub';
 import type { Piece } from '../core/session';
 import { outline, Workout, zone } from '../core/workout';
+import { T } from '../i18n';
 import { Icon } from './Icon';
 import { connect, forget, go, hub } from './state';
 
@@ -24,7 +25,7 @@ export function useSize<T extends HTMLElement>() {
   return { ref, ...size };
 }
 
-/** Schlichtes Vorschaubild: Höhe = Leistung, Farbe = Zone */
+/** Simple preview: height = power, colour = zone */
 export function Preview({ workout }: { workout: Workout }) {
   const bars = outline(workout);
   const total = bars.reduce((a, s) => a + s.dur, 0);
@@ -41,8 +42,8 @@ export function Preview({ workout }: { workout: Workout }) {
   );
 }
 
-export const pieceLabel = (p: Piece) => p.from == null || p.to == null ? 'frei'
-  : Math.abs(p.from - p.to) < 3 ? `${Math.round(p.to)} W` : `${Math.round(p.from)} bis ${Math.round(p.to)} W`;
+export const pieceLabel = (p: Piece) => p.from == null || p.to == null ? T.free
+  : Math.abs(p.from - p.to) < 3 ? `${Math.round(p.to)} W` : T.range(Math.round(p.from), Math.round(p.to));
 
 export function Dialog({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ComponentChildren; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -55,23 +56,22 @@ export function Dialog({ title, onClose, children, wide }: { title: string; onCl
   );
 }
 
-const ROLE_NAME: Record<Role, string> = { trainer: 'Rollentrainer', heart: 'HF-Sensor' };
 const statusText = (d: DeviceState) =>
-  d.status === 'connected' ? 'verbunden' : d.status === 'connecting' ? 'wird gesucht' : 'nicht gekoppelt';
+  d.status === 'connected' ? T.sensors.connected : d.status === 'connecting' ? T.sensors.connecting : T.sensors.none;
 
 function Glyph({ role, status }: { role: Role; status: DeviceState['status'] }) {
   return <span class={`glyph ${status}`}><Icon name={role} /><i /></span>;
 }
 
-/** Verbindungsstatus; Tippen öffnet die Gerätesuche */
+/** Connection status; tapping opens the device search */
 export function SensorButton({ role, compact }: { role: Role; compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const d = hub[role];
   return (
     <>
-      <button class="sensor" onClick={() => setOpen(true)} aria-label={`${ROLE_NAME[role]}: ${statusText(d)}`}>
+      <button class="sensor" onClick={() => setOpen(true)} aria-label={`${T.sensors[role]}: ${statusText(d)}`}>
         <Glyph role={role} status={d.status} />
-        {!compact && <span>{ROLE_NAME[role]}<small>{d.status === 'connected' ? d.device?.name : statusText(d)}</small></span>}
+        {!compact && <span>{T.sensors[role]}<small>{d.status === 'connected' ? d.device?.name : statusText(d)}</small></span>}
       </button>
       {open && <DeviceDialog role={role} onClose={() => setOpen(false)} />}
     </>
@@ -85,25 +85,25 @@ function DeviceDialog({ role, onClose }: { role: Role; onClose: () => void }) {
   useEffect(() => {
     if (hub.demo) return;
     hub.scan(role, f => setFound(l => [...l.filter(x => x.id !== f.id), f].sort((a, b) => b.rssi - a.rssi)))
-      .catch(() => setError('Bluetooth ist nicht verfügbar. Bluetooth einschalten und der App die Berechtigung „Geräte in der Nähe“ geben.'));
+      .catch(() => setError(T.sensors.noBluetooth));
     return () => { void hub.stopScan(); };
   }, []);
   const others = found.filter(f => f.id !== d.device?.id);
   return (
-    <Dialog title={ROLE_NAME[role]} onClose={onClose}>
+    <Dialog title={T.sensors[role]} onClose={onClose}>
       {d.device && (
         <div class="row"><Glyph role={role} status={d.status} /><span class="grow"><b>{d.device.name}</b><small>{statusText(d)}</small></span>
-          {!hub.demo && <button onClick={() => forget(role)}>Entfernen</button>}</div>
+          {!hub.demo && <button onClick={() => forget(role)}>{T.sensors.remove}</button>}</div>
       )}
-      {role === 'trainer' && hub.controlError && <p class="error">{hub.controlError}. Andere Trainings-Apps schließen, die den Trainer steuern.</p>}
-      {hub.demo ? <p>Im Demobetrieb sind die Sensoren simuliert.</p>
+      {role === 'trainer' && hub.controlError && <p class="error">{hub.controlError}. {T.sensors.closeOtherApps}</p>}
+      {hub.demo ? <p>{T.sensors.simulated}</p>
         : error ? <p class="error">{error}</p>
           : others.length ? others.map(f => (
             <button class="row pick" key={f.id} onClick={() => { void hub.stopScan(); connect(role, { id: f.id, name: f.name }); onClose(); }}>
-              <span class="grow"><b>{f.name}</b></span><span>Verbinden</span>
+              <span class="grow"><b>{f.name}</b></span><span>{T.sensors.connect}</span>
             </button>))
-            : <p>{role === 'trainer' ? 'Suche läuft. Zum Aufwecken kurz in die Pedale treten.' : 'Suche läuft. Gurt anlegen und Elektroden anfeuchten.'}</p>}
-      <div class="actions"><button onClick={onClose}>Schließen</button></div>
+            : <p>{role === 'trainer' ? T.sensors.searchTrainer : T.sensors.searchHeart}</p>}
+      <div class="actions"><button onClick={onClose}>{T.close}</button></div>
     </Dialog>
   );
 }
@@ -111,7 +111,7 @@ function DeviceDialog({ role, onClose }: { role: Role; onClose: () => void }) {
 export function Header({ title, children }: { title: string; children?: ComponentChildren }) {
   return (
     <header class="bar">
-      <button class="round" aria-label="Zurück" onClick={() => go({ name: 'home' })}><Icon name="back" /></button>
+      <button class="round" aria-label={T.back} onClick={() => go({ name: 'home' })}><Icon name="back" /></button>
       <h1>{title}</h1>
       <div class="grow" />
       {children}

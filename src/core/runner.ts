@@ -5,21 +5,21 @@ import { rmssd } from './metrics';
 import { Session } from './session';
 import type { Workout } from './workout';
 
-/** So lange darf die Kurbel stehen, bevor die Einheit pausiert. */
+/** How long the cranks may be still before the workout pauses. */
 const AUTO_PAUSE_S = 3;
 const MAX_GAP_S = 5;
 
-/** Verbindet Einheit, Sensoren und Widerstandsregelung im Sekundentakt. */
+/** Connects workout, sensors and resistance control once per second. */
 export class Runner {
   readonly session: Session;
-  /** [Unix-Zeit in s, RR in ms] */
+  /** [Unix time in s, RR in ms] */
   readonly rr: [number, number][] = [];
-  /** Vom Fahrer gedrückte Pause endet nicht durch Weitertreten. */
+  /** A pause set by the rider does not end when pedalling resumes. */
   manualPause = false;
   private lastSecond = Math.floor(Date.now() / 1000);
   private idle = 0;
   private cadenceSeen = false;
-  /** Wird alle 2 s aus den letzten zwei Minuten berechnet */
+  /** Calculated every 2 s from the last two minutes */
   dfa: Dfa | null = null;
   private timer: ReturnType<typeof setInterval>;
   onTick: () => void = () => {};
@@ -31,7 +31,7 @@ export class Runner {
     this.session = new Session(workout, ftp);
     hub.onData = () => {
       this.poll();
-      // Im Torque-Modus jedem Messwert sofort folgen, nicht erst im nächsten Sekundentakt
+      // In torque mode follow every reading at once instead of waiting for the next one-second tick
       if (this.mode === 'TORQUE' && this.session.phase === 'riding') this.steer();
     };
     hub.onRR = rr => {
@@ -39,7 +39,7 @@ export class Runner {
       const ts = Date.now() / 1000;
       for (const x of rr) this.rr.push([ts, x]);
     };
-    // Auch eingehende Sensordaten treiben den Takt an, falls Android den Timer drosselt.
+    // Incoming sensor data also drives the clock in case Android throttles the timer.
     this.timer = setInterval(() => this.poll(), 250);
   }
 
@@ -51,7 +51,7 @@ export class Runner {
     const now = Math.floor(Date.now() / 1000);
     const passed = now - this.lastSecond;
     if (passed <= 0) return;
-    // Kurze Aussetzer auffüllen; war die App länger angehalten, gilt das als Pause.
+    // Fill in short gaps; if the app was suspended for longer, that counts as a pause.
     const n = passed <= MAX_GAP_S ? passed : 1;
     this.lastSecond = now;
     for (let i = n - 1; i >= 0; i--) this.second(now - i);
@@ -63,16 +63,16 @@ export class Runner {
     if (s.phase === 'ended') return;
     const r = this.hub.reading;
     if ((r.cadence ?? 0) > 25) this.cadenceSeen = true;
-    // Die Leistung zählt nur ohne Trittfrequenz, denn ein auslaufendes Schwungrad meldet noch Watt.
+    // Power only counts when there is no cadence, because a coasting flywheel still reports watts.
     const pedalling = this.cadenceSeen && r.cadence != null ? r.cadence > 25 : (r.power ?? 0) > 25;
     if (pedalling) {
       this.idle = 0;
-      // Gestartet wird nur von Hand; Treten beendet lediglich eine automatische Pause.
+      // Starting is always manual; pedalling only ends an automatic pause.
       if (this.autoPaused) s.ride();
     } else if (++this.idle >= AUTO_PAUSE_S) s.pause();
     if (ts % 2 === 0) {
       const beats = s.phase === 'riding' ? recentBeats(this.rr) : null;
-      // Bleiben nach einem Pulseinbruch zu wenige Schläge übrig, gilt der letzte Wert weiter.
+      // If too few beats remain after a heart rate dip, the last value stays valid.
       this.dfa = beats && (dfaAlpha1(beats) ?? this.dfa);
     }
     s.tick({ ts, a1: this.dfa?.alpha ?? null, power: r.power, cadence: r.cadence, speed: r.speed, hr: this.hub.heartRate });

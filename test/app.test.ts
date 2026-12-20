@@ -39,25 +39,25 @@ function ride() {
   for (let i = 0; i < 30; i++) s.tick({ ts: 1_760_000_000 + i, power: 180, cadence: 85, hr: 120, speed: 9 });
 }
 
-describe('Ohne Zutun', () => {
+describe('Without user action', () => {
   beforeAll(() => app.boot());
 
-  it('übernimmt alte Einstellungen in den Drehmoment-Modus', () => expect(settings.mode).toBe('TORQUE'));
+  it('migrates old settings to torque mode', () => expect(settings.mode).toBe('TORQUE'));
 
-  it('lädt den Plan beim Start', async () => {
+  it('loads the plan on startup', async () => {
     await vi.waitFor(() => expect(app.state.plan?.workouts.length).toBe(1));
     expect(settings.ftp).toBe(311);
   });
 
-  it('lädt die Fahrt direkt nach dem Beenden hoch', async () => {
+  it('uploads the ride right after it ends', async () => {
     ride();
     await app.finishRide();
-    // Der Nachhol-Mechanismus kann dieselbe Fahrt schon angestoßen haben; hochgeladen wird trotzdem nur einmal.
+    // The catch-up mechanism may already have started the same ride; it is still uploaded only once.
     await vi.waitFor(() => expect(app.state.rides[0].uploads.intervals.state).toBe('done'));
     expect(posts()).toBe(1);
   });
 
-  it('holt einen ohne Netz gescheiterten Upload nach', async () => {
+  it('retries an upload that failed while offline', async () => {
     offline = true;
     ride();
     await app.finishRide();

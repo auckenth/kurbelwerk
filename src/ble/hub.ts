@@ -1,5 +1,6 @@
 import { BleClient } from '@capacitor-community/bluetooth-le';
 import { Command, CRR, CWA, Reading } from '../core/control';
+import { T } from '../i18n';
 import * as P from './protocol';
 import { SimulatedRider } from './simulator';
 
@@ -13,13 +14,13 @@ const STALE_MS = 4000;
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 const timed = <T>(v: T | null, at: number) => (Date.now() - at < STALE_MS ? v : null);
 
-/** Hält die Verbindungen zu Rollentrainer und HF-Sensor und verbindet nach Abbruch neu. */
+/** Keeps the connections to the trainer and HR sensor and reconnects after a dropout. */
 export class SensorHub {
   trainer: DeviceState = { status: 'none', device: null };
   heart: DeviceState = { status: 'none', device: null };
   features: P.FtmsFeatures = { power: true, simulation: true };
   demo = false;
-  /** Meldung des Trainers, wenn er Befehle ablehnt */
+  /** Message shown when the trainer rejects commands */
   controlError: string | null = null;
 
   private bike = { power: null as number | null, cadence: null as number | null, speed: null as number | null };
@@ -64,7 +65,7 @@ export class SensorHub {
     this.scanning = true;
     await BleClient.requestLEScan(
       { services: [role === 'trainer' ? P.FTMS : P.HEART_RATE] },
-      r => onFound({ id: r.device.deviceId, name: r.device.name || r.localName || 'Unbenanntes Gerät', rssi: r.rssi ?? -100 }),
+      r => onFound({ id: r.device.deviceId, name: r.device.name || r.localName || T.sensors.unnamed, rssi: r.rssi ?? -100 }),
     );
   }
   async stopScan() {
@@ -73,7 +74,7 @@ export class SensorHub {
     await BleClient.stopLEScan().catch(() => {});
   }
 
-  /** Verbindet und bleibt dran, bis disconnect() oder ein anderes Gerät gewählt wird. */
+  /** Connects and keeps trying until disconnect() is called or another device is chosen. */
   async connect(role: Role, device: DeviceRef) {
     const previous = this[role].device;
     const gen = ++this.generation[role];
@@ -118,10 +119,10 @@ export class SensorHub {
     this.crank = null;
     this.lastSent = '';
     this.controlError = null;
-    try { this.features = P.parseFeatures(await BleClient.read(id, P.FTMS, P.FTMS_FEATURE)); } catch { /* Standardannahme bleibt */ }
+    try { this.features = P.parseFeatures(await BleClient.read(id, P.FTMS, P.FTMS_FEATURE)); } catch { /* keep the default assumption */ }
     await BleClient.startNotifications(id, P.FTMS, P.INDOOR_BIKE_DATA, v => {
       const b = P.parseIndoorBikeData(v);
-      // Trainer verteilen die Werte teils auf mehrere Pakete.
+      // Some trainers spread the values over several packets.
       if (b.power != null) this.bike.power = b.power;
       if (b.speed != null) this.bike.speed = b.speed;
       if (b.cadence != null) { this.bike.cadence = b.cadence; this.ftmsCadence = true; this.cadenceAt = Date.now(); }
@@ -133,14 +134,14 @@ export class SensorHub {
       const op = v.getUint8(1), result = v.getUint8(2);
       const steering = op === 0x05 || op === 0x11;
       if (result === 1) { if (steering) this.controlError = null; return; }
-      if (!steering) return; // Start ist bei manchen Trainern nicht vorgesehen
-      this.controlError = `Trainer lehnt Befehl 0x${op.toString(16)} ab (Code ${result})`;
-      // Beim nächsten Takt samt Steueranforderung wiederholen
+      if (!steering) return; // some trainers do not support start
+      this.controlError = T.sensors.rejected(`0x${op.toString(16)}`, result);
+      // Repeat on the next tick, including the request for control
       this.lastSent = '';
       this.needControl = true;
       this.onChange();
     });
-    // Optional: Trittfrequenz aus dem Leistungsdienst, falls FTMS keine liefert
+    // Optional: cadence from the power service in case FTMS does not provide it
     await BleClient.startNotifications(id, P.CYCLING_POWER, P.POWER_MEASUREMENT, v => {
       if (this.ftmsCadence) return;
       const c = P.parseCrank(v);
@@ -148,7 +149,7 @@ export class SensorHub {
       if (this.crank) {
         const rpm = P.crankCadence(this.crank, c);
         if (rpm != null && rpm < 250) { this.bike.cadence = rpm; this.cadenceAt = this.crankAt = Date.now(); }
-        // Steht die Kurbel, wiederholt der Trainer nur den letzten Zählerstand.
+        // While the cranks are still, the trainer just repeats the last counter value.
         else if (rpm == null && Date.now() - this.crankAt > 2000) { this.bike.cadence = 0; this.cadenceAt = Date.now(); }
       }
       this.crank = c;
@@ -168,7 +169,7 @@ export class SensorHub {
     });
   }
 
-  /** Befehl vormerken; gesendet wird immer nur der jeweils neueste. */
+  /** Queue a command; only the most recent one is ever sent. */
   send(cmd: Command) {
     this.wanted = cmd;
     if (this.sim) this.sim.command = cmd; else void this.flush();
@@ -181,7 +182,7 @@ export class SensorHub {
     try {
       while (this.wanted) {
         let cmd: Command = this.wanted;
-        // Ohne Simulationsunterstützung bleibt für freies Fahren nur eine feste, leichte Leistung.
+        // Without simulation support, all that is left for free riding is a fixed, easy power.
         if (cmd.kind === 'grade' && !this.features.simulation) cmd = { kind: 'power', watts: 100 };
         const key = cmd.kind === 'power' ? `p${cmd.watts}` : `g${Math.round(cmd.grade * 1000)}`;
         if (key === this.lastSent) break;

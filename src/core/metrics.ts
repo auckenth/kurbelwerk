@@ -1,4 +1,4 @@
-/** Laufende Berechnung von NP, IF und TSS (30-s-Mittel, vierte Potenz). */
+/** Running calculation of NP, IF and TSS (30 s average, fourth power). */
 export class PowerStats {
   private window: number[] = [];
   private windowSum = 0;
@@ -30,7 +30,7 @@ export class PowerStats {
   tss(ftp: number) { return (this.seconds * (this.np / ftp) ** 2) / 36; }
 }
 
-/** RMSSD über die letzten RR-Intervalle; Ausreißer über 20 % werden verworfen. */
+/** RMSSD over the latest RR intervals; outliers above 20 % are discarded. */
 export function rmssd(rr: number[]): number | null {
   let n = 0, s = 0;
   for (let i = 1; i < rr.length; i++) {

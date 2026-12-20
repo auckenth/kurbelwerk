@@ -1,31 +1,31 @@
-/** Berechnet aus Zielleistung und Modus den Befehl an den Rollentrainer. */
+/** Derives the trainer command from target power and mode. */
 
-/** ERG: feste Leistung. TORQUE: festes Drehmoment, die Leistung wächst mit der Trittfrequenz. */
+/** ERG: fixed power. TORQUE: fixed torque, so power rises with cadence. */
 export type Mode = 'ERG' | 'TORQUE';
 
 export type Command =
   | { kind: 'power'; watts: number }
-  /** grade als Anteil (0.01 = 1 %) */
+  /** grade as a fraction (0.01 = 1 %) */
   | { kind: 'grade'; grade: number };
 
 export interface Reading { power: number | null; cadence: number | null; speed: number | null }
 
 export interface Request {
   mode: Mode;
-  /** null = ohne Leistungsziel */
+  /** null = no power target */
   watts: number | null;
-  /** Trittfrequenz, bei der im Drehmoment-Modus genau die Zielleistung anliegt */
+  /** Cadence at which torque mode yields exactly the target power */
   cadence: number;
 }
 
-/** Werte für freies Fahren mit simulierter Steigung */
+/** Values for free riding with a simulated grade */
 export const CRR = 0.004;
-export const CWA = 0.51; // kg/m, Luftdichte mal cwA; Kraft = 0.5 * CWA * v²
+export const CWA = 0.51; // kg/m, air density times CdA; force = 0.5 * CWA * v²
 
-/** Leistung bei festem Drehmoment: 200 W bei 80 U/min ergeben 250 W bei 100 U/min. */
+/** Power at fixed torque: 200 W at 80 rpm become 250 W at 100 rpm. */
 export const torquePower = (watts: number, reference: number, cadence: number) => (watts * cadence) / reference;
 
-/** Befehl zum aktuellen Messwert; bewusst ungeglättet, damit der Widerstand sofort folgt. */
+/** Command for the current reading; deliberately unsmoothed so that the resistance follows at once. */
 export function resistance(req: Request, r: Reading): Command {
   if (req.watts == null) return { kind: 'grade', grade: 0.01 };
   if (req.mode === 'ERG' || r.cadence == null) return { kind: 'power', watts: Math.round(req.watts) };

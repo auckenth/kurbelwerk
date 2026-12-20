@@ -1,5 +1,5 @@
-/* Ruhiger, tiefer Grund; Farbe gehört allein den Leistungszonen.
-   Flächen gibt es nur dort, wo man tippen kann. */
+/* Calm, deep background; colour belongs to the power zones alone.
+   Filled surfaces only where you can tap. */
 :root {
   --ground: #0a1a24;
   --raised: #142a37;
@@ -68,7 +68,7 @@ button.round { width: var(--touch); height: var(--touch); padding: 0; position: 
 .ftp b { color: var(--chalk); }
 .badge { position: absolute; top: 0; right: 0; background: var(--alert); color: var(--ground); border-radius: 99px; min-width: 1.3em; line-height: 1.3; font-weight: 600; font-size: 0.85rem; }
 
-/* Sensoren: Der Punkt zeigt den Zustand, ausgefüllt = verbunden */
+/* Sensors: the dot shows the status, filled = connected */
 .sensor { background: none; padding: 0 0.7rem; }
 .sensor > span:not(.glyph) { display: grid; text-align: left; line-height: 1.2; }
 .sensor small { max-width: 10rem; overflow: hidden; text-overflow: ellipsis; }
@@ -81,7 +81,7 @@ button.round { width: var(--touch); height: var(--touch); padding: 0; position: 
 .glyph.connecting i { background: var(--z4); animation: blink 1.2s ease-in-out infinite alternate; }
 @keyframes blink { to { opacity: 0.25; } }
 
-/* Startbildschirm: zwei Kalenderwochen, Einheiten sind Flächen, freie Tage bleiben leer */
+/* Start screen: two calendar weeks, workouts are filled surfaces, free days stay empty */
 .week-nav { display: flex; align-items: center; gap: 0.2rem; margin-left: 0.8rem; }
 .week-nav h2 { min-width: 9.5rem; text-align: center; }
 .calendar { flex: 1; min-height: 0; display: grid; grid-template: auto repeat(2, minmax(0, 1fr)) / repeat(7, minmax(0, 1fr)); gap: clamp(4px, 1vh, 10px) clamp(5px, 0.8vw, 12px); }
@@ -143,7 +143,7 @@ button.round { width: var(--touch); height: var(--touch); padding: 0; position: 
 .stepper button:active { background: var(--press); }
 .stepper span { display: grid; place-content: center; text-align: center; line-height: 1.1; min-width: 3.6rem; }
 
-/* Trainingsprotokoll */
+/* Workout chart */
 .chart { flex: 1; min-height: 0; position: relative; overflow: hidden; touch-action: none; }
 .chart svg { position: absolute; inset: 0; }
 .piece path { opacity: 0.5; }
@@ -165,11 +165,11 @@ button.round { width: var(--touch); height: var(--touch); padding: 0; position: 
 .probe { stroke: var(--muted); stroke-width: 1; }
 .tip { position: absolute; top: 6px; width: 180px; display: grid; padding: 0.6rem 0.8rem; background: var(--raised); border-radius: 8px; pointer-events: none; font-size: 0.95rem; }
 
-/* Dunkler Rand, damit die Schrift auf jeder Zonenfarbe und über Streifen lesbar bleibt */
+/* Dark outline so that the text stays readable on every zone colour and across stripes */
 .avg text { fill: var(--chalk); font-size: 22px; font-weight: 700; stroke: var(--ground); stroke-width: 5px; stroke-linejoin: round; paint-order: stroke; }
 .avg .avg-hr { font-size: 19px; font-weight: 600; }
 
-/* Dialoge, Listen, Formulare */
+/* Dialogs, lists, forms */
 dialog { margin: auto; border: 0; padding: 0; background: #102531; color: inherit; border-radius: 18px; width: min(34rem, 92vw); max-height: 92vh; overflow-y: auto; }
 dialog.wide { width: min(54rem, 94vw); }
 dialog::backdrop { background: rgb(3 11 16 / 0.72); }
@@ -206,7 +206,7 @@ dd { font-size: 1.5rem; font-weight: 600; line-height: 1.1; }
   .cockpit .bar { margin-block: -6px; }
   .transport .round.play { width: var(--touch); height: var(--touch); }
   .stepper span { min-width: 2.9rem; }
-  /* Handy: größere Schrift, hellere Nebentexte; Einheiten entfallen zugunsten der Zahlen */
+  /* Phone: larger text, brighter secondary text; units give way to the numbers */
   :root { font-size: 16px; --muted: #c3d6de; --edge: 14px; }
   body { font-weight: 600; }
   small, h3 { font-weight: 600; }

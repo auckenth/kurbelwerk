@@ -24,10 +24,10 @@ export const state = {
   stravaError: null as string | null,
   rides: [] as Ride[],
   runner: null as Runner | null,
-  /** Laufende Fahrt, wie sie zuletzt gesichert wurde */
+  /** Current ride as it was last saved */
   current: null as Ride | null,
   askEnd: false,
-  /** Im Kalender angezeigte erste Woche, 0 = laufende */
+  /** First week shown in the calendar, 0 = current */
   week: 0,
 };
 
@@ -106,7 +106,7 @@ function leaveCockpit() {
   void KeepAwake.allowSleep().catch(() => {});
 }
 
-/** Beendet die Einheit, sichert sie und lädt sie hoch. */
+/** Ends the workout, saves it and uploads it. */
 export async function finishRide() {
   const r = state.runner;
   if (!r) return;
@@ -135,7 +135,7 @@ export async function removeRide(id: string) {
   await deleteRide(id).catch(() => {});
 }
 
-/** Nach einem Absturz liegen gebliebene Fahrt abschließen */
+/** Complete a ride that was left behind after a crash */
 export async function completeRide(ride: Ride) {
   ride.finished = true;
   scheduleUploads(ride);
@@ -150,7 +150,7 @@ function retryUploads() {
 
 const PLAN_MAX_AGE = 10 * 60_000;
 let lastAttempt = 0;
-/** Holt Plan und Uploads nach, sobald das möglich ist, ohne dass jemand tippen muss. */
+/** Catches up on plan and uploads as soon as possible, without anyone having to tap. */
 function catchUp() {
   if (state.runner) return;
   retryUploads();
@@ -169,7 +169,7 @@ export function boot() {
     if (settings.heart) void hub.connect('heart', settings.heart);
   }
   void loadRides().then(stored => {
-    // Inzwischen beendete Fahrten behalten
+    // Keep rides that were finished in the meantime
     state.rides = [...state.rides, ...stored.filter(r => r.id !== state.current?.id && !state.rides.some(x => x.id === r.id))]; changed(); retryUploads(); }).catch(() => {});
   window.addEventListener('online', catchUp);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') catchUp(); });

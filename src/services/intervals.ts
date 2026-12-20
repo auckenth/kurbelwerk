@@ -1,10 +1,11 @@
 import { fromIntervals, IcuEvent, Workout } from '../core/workout';
+import { T } from '../i18n';
 import { http, UserError } from './http';
 import { saveSettings, settings } from './settings';
 
 const BASE = 'https://intervals.icu/api/v1/athlete/0';
 const auth = () => {
-  if (!settings.icuKey) throw new UserError('Kein API-Schlüssel für intervals.icu hinterlegt.');
+  if (!settings.icuKey) throw new UserError(T.errors.noKey);
   return { Authorization: 'Basic ' + btoa(`API_KEY:${settings.icuKey}`) };
 };
 
@@ -17,22 +18,22 @@ export const dayOffset = (n: number) => {
   return d;
 };
 
-/** Abstand in Tagen von heute zum Montag der Woche, week = 0 ist die laufende */
+/** Offset in days from today to the Monday of the week, week = 0 is the current one */
 export const mondayOffset = (week: number) => -((new Date().getDay() + 6) % 7) + week * 7;
 export const FIRST_WEEK = -1, LAST_WEEK = 5;
 
-/** Indoor-FTP hat Vorrang, falls sie bei intervals.icu gesetzt ist. */
+/** The indoor FTP takes precedence if it is set at intervals.icu. */
 export async function fetchFtp(): Promise<number> {
   const s = await http<{ ftp?: number; indoor_ftp?: number }>(`${BASE}/sport-settings/Ride`, { headers: auth() });
   const ftp = s.indoor_ftp || s.ftp;
-  if (!ftp) throw new UserError('Bei intervals.icu ist keine FTP für Radfahren hinterlegt.');
+  if (!ftp) throw new UserError(T.errors.noFtp);
   saveSettings({ ftp, ftpSynced: true });
   return ftp;
 }
 
 export interface Plan {
   workouts: Workout[];
-  /** Radeinheiten ohne steuerbare Struktur */
+  /** Cycling workouts without a structure that can control the trainer */
   unstructured: { date: string; name: string }[];
   fetchedAt: number;
 }
@@ -45,9 +46,9 @@ export async function fetchPlan(ftp: number): Promise<Plan> {
   const plan: Plan = { workouts: [], unstructured: [], fetchedAt: Date.now() };
   for (const ev of events) {
     if (!/ride|cycling/i.test(ev.type ?? '')) continue;
-    const w = fromIntervals(ev, ftp);
+    const w = fromIntervals({ ...ev, name: ev.name || T.workout }, ftp);
     if (w) plan.workouts.push(w);
-    else plan.unstructured.push({ date: ev.start_date_local.slice(0, 10), name: ev.name || 'Einheit' });
+    else plan.unstructured.push({ date: ev.start_date_local.slice(0, 10), name: ev.name || T.workout });
   }
   localStorage.setItem('plan', JSON.stringify(plan));
   return plan;

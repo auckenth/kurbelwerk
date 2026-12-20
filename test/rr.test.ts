@@ -5,7 +5,7 @@ import { parseHeartRate } from '../src/ble/protocol';
 import { Runner } from '../src/core/runner';
 import { encodeFit } from '../src/services/fit';
 
-/** Liest die hrv-Nachrichten samt Füllwerten zurück. */
+/** Reads back the hrv messages including the fill values. */
 function readBack(bytes: Uint8Array) {
   const d = new Decoder(Stream.fromByteArray([...bytes]));
   expect(d.checkIntegrity()).toBe(true);
@@ -15,7 +15,7 @@ function readBack(bytes: Uint8Array) {
   return { mesgs, beats: mesgs.flat().filter(x => x != null).map(x => Math.round(x! * 1000)) };
 }
 
-/** Notification des Brustgurts (0x2A37): Flags mit RR-Bit, HF, RR in 1/1024 s */
+/** Chest strap notification (0x2A37): flags with RR bit, HR, RR in 1/1024 s */
 function notification(hr: number, rr: number[]) {
   const d = new DataView(new ArrayBuffer(2 + rr.length * 2));
   d.setUint8(0, 0x10);
@@ -24,7 +24,7 @@ function notification(hr: number, rr: number[]) {
   return d;
 }
 
-describe('RR-Intervalle vom Brustgurt bis in die FIT-Datei', () => {
+describe('RR intervals from the chest strap to the FIT file', () => {
   let seed = 11;
   const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
   afterEach(() => { vi.useRealTimers(); });
@@ -58,25 +58,25 @@ describe('RR-Intervalle vom Brustgurt bis in die FIT-Datei', () => {
     return { sent, expected, seconds: t, file: readBack(encodeFit({ samples: r.session.samples, rr: r.rr, laps: [], ftp: 250 })) };
   }
 
-  it('schreibt jeden Schlag genau einmal und in der richtigen Reihenfolge', () => {
+  it('writes every beat exactly once and in the right order', () => {
     const { sent, expected, seconds, file } = ride(t => 120 + 60 * Math.sin(t / 90), 900);
     expect(file.beats).toEqual(sent);
     expect(Math.abs(file.beats.reduce((a, b) => a + b, 0) / 1000 / seconds - 1)).toBeLessThan(0.02);
     expect(Math.abs(file.beats.length / expected - 1)).toBeLessThan(0.02);
   });
-  it('füllt Nachrichten mit ungültigen Werten auf, statt auf fünf Schläge zu warten', () => {
+  it('pads messages with invalid values instead of waiting for five beats', () => {
     const { mesgs } = ride(() => 75, 120).file;
     expect(mesgs.every(m => m.length === 5 && m[0] != null)).toBe(true);
     expect(mesgs.some(m => m[4] == null)).toBe(true);
   });
-  it('wiederholt nach einem Verbindungsabbruch nichts', () => {
+  it('repeats nothing after a lost connection', () => {
     const { sent, file } = ride(() => 140, 300, [100, 160]);
     expect(file.beats).toEqual(sent);
     const sum = file.beats.reduce((a, b) => a + b, 0) / 1000;
     expect(sum).toBeGreaterThan(235);
     expect(sum).toBeLessThan(245);
   });
-  it('teilt mehr als fünf neue Schläge auf mehrere Nachrichten auf', () => {
+  it('splits more than five new beats across several messages', () => {
     const samples = [{ ts: 1_760_000_000, power: 200, cadence: 90, hr: 150, speed: 9, target: 200 }];
     const rr = [401, 402, 403, 404, 405, 406, 407].map(x => [1_760_000_000.5, x] as [number, number]);
     const { mesgs, beats } = readBack(encodeFit({ samples: samples as never, rr, laps: [], ftp: 250 }));

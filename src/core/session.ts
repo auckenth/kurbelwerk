@@ -2,25 +2,25 @@ import { Block, expand, fractionAt, FREE_FRACTION, Step, Workout } from './worko
 import { PowerStats } from './metrics';
 
 export interface Sample {
-  /** Unix-Zeit in Sekunden */
+  /** Unix time in seconds */
   ts: number;
   power: number | null;
   cadence: number | null;
   hr: number | null;
   speed: number | null;
   target: number | null;
-  /** DFA α1 der letzten zwei Minuten */
+  /** DFA α1 of the last two minutes */
   a1?: number | null;
 }
 
-/** Abschnitt auf der Zeitachse, Leistung in Watt */
+/** Segment on the time axis, power in watts */
 export interface Piece {
   start: number; dur: number;
   from: number | null; to: number | null;
-  /** Anteil der FTP für die Zonenfarbe */
+  /** Fraction of FTP for the zone colour */
   frac: number | null;
   state: 'done' | 'current' | 'next';
-  /** Gleiche Nummer = gleicher Abschnitt, auch wenn die FTP darin geändert wurde */
+  /** Same number = same segment, even if FTP was changed within it */
   seg: number;
 }
 
@@ -30,19 +30,19 @@ export type Phase = 'ready' | 'riding' | 'paused' | 'ended';
 
 const COOLDOWN: Step = { dur: 0, from: FREE_FRACTION, to: FREE_FRACTION, text: 'Ausrollen' };
 
-/** Ablauf einer Einheit im Sekundentakt. Kennt weder Bluetooth noch Oberfläche. */
+/** Runs a workout second by second. Knows nothing about Bluetooth or the user interface. */
 export class Session {
   blocks: Block[];
   phase: Phase = 'ready';
-  /** Position: Block, Wiederholung, Schritt, Sekunden im Schritt */
+  /** Position: block, repeat, step, seconds within the step */
   b = 0; r = 0; s = 0; t = 0;
-  /** gefahrene Sekunden ohne Pausen */
+  /** Seconds ridden, without pauses */
   elapsed = 0;
   ftp: number;
   samples: Sample[] = [];
   laps: Lap[] = [];
   stats = new PowerStats();
-  /** true, sobald alle geplanten Abschnitte gefahren sind */
+  /** true as soon as all planned segments have been ridden */
   planDone = false;
 
   private donePieces: Piece[] = [];
@@ -67,7 +67,7 @@ export class Session {
     return f == null ? null : Math.round(f * this.ftp);
   }
 
-  /** Nächster Abschnitt oder null am Ende */
+  /** Next segment, or null at the end */
   get nextStep(): Step | null {
     if (this.planDone) return null;
     const b = this.blocks[this.b];
@@ -79,7 +79,7 @@ export class Session {
   ride() { if (this.phase === 'ready' || this.phase === 'paused') this.phase = 'riding'; }
   pause() { if (this.phase === 'riding') this.phase = 'paused'; }
 
-  /** Eine gefahrene Sekunde aufzeichnen und im Plan weitergehen. */
+  /** Record one ridden second and move on in the plan. */
   tick(sample: Omit<Sample, 'target'>) {
     if (this.phase !== 'riding') return;
     this.lapStart ??= sample.ts;
@@ -111,7 +111,7 @@ export class Session {
     };
   }
 
-  /** Zurück an den Anfang des vorhergehenden Abschnitts; im ersten Abschnitt an dessen Anfang. */
+  /** Back to the start of the previous segment; in the first segment, to its own start. */
   previous() {
     if (this.phase === 'ended') return;
     this.leaveStep(this.now());
@@ -151,7 +151,7 @@ export class Session {
     this.lapStart = null;
   }
 
-  /** FTP ab jetzt ändern; bereits Gefahrenes bleibt unverändert. */
+  /** Change FTP from now on; what has been ridden stays unchanged. */
   adjustFtp(delta: number) {
     const next = Math.min(600, Math.max(50, this.ftp + delta));
     if (next === this.ftp) return;
@@ -176,7 +176,7 @@ export class Session {
     this.phase = 'ended';
   }
 
-  /** Noch geplante Schritte; der aktuelle beginnt bei skipT */
+  /** Steps still planned; the current one starts at skipT */
   private upcoming(): { step: Step; skipT: number }[] {
     if (this.planDone) return [];
     const b = this.blocks[this.b];
@@ -190,7 +190,7 @@ export class Session {
   get remaining(): number { return this.upcoming().reduce((a, u) => a + u.step.dur - u.skipT, 0); }
   get total(): number { return this.elapsed + this.remaining; }
 
-  /** Gefahrene, aktuelle und kommende Abschnitte für die Grafik */
+  /** Ridden, current and upcoming segments for the chart */
   timeline(): Piece[] {
     const out = [...this.donePieces];
     const cur = this.closePiece('current');
@@ -208,10 +208,10 @@ export class Session {
     return out;
   }
 
-  /** TSS bezieht sich auf die FTP aus intervals.icu, damit der Wert zur hochgeladenen Fahrt passt. */
+  /** TSS refers to the FTP from intervals.icu so that the value matches the uploaded ride. */
   get tssDone() { return this.stats.tss(this.baseFtp); }
 
-  /** Voraussichtlicher Gesamtwert: Gefahrenes plus verbleibender Plan */
+  /** Expected total: what has been ridden plus the remaining plan */
   get tssTotal() {
     const s = this.stats.clone();
     for (const { step, skipT } of this.upcoming())
@@ -220,5 +220,5 @@ export class Session {
   }
 }
 
-/** Geplanter TSS einer Einheit */
+/** Planned TSS of a workout */
 export const plannedTss = (w: Workout) => new Session(w, 250).tssTotal;

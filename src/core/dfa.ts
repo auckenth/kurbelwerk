@@ -1,33 +1,33 @@
 /**
- * DFA α1: kurzfristige Korrelation der RR-Intervalle (Boxgrößen 4 bis 16).
+ * DFA α1: short-term correlation of the RR intervals (box sizes 4 to 16).
  *
- * Gegenüber dem Lehrbuchverfahren ist die Berechnung für die laufende Fahrt angepasst:
- * Boxen überlappen, jüngere zählen mehr, und kurze Pulseinbrüche (etwa beim Trinken)
- * bleiben außen vor, weil sie den Wert sonst zwei Minuten lang hochtreiben.
+ * Compared with the textbook method, the calculation is adapted to a ride in progress:
+ * boxes overlap, recent ones count more, and short heart rate dips (such as when drinking)
+ * are left out because they would otherwise inflate the value for two minutes.
  */
 
 const WINDOW_MS = 120_000;
-/** Ab so viel zusammenhängender Aufzeichnung gibt es einen ersten Wert */
+/** Amount of continuous recording needed for the first value */
 const MIN_MS = 90_000;
 const MAX_GAP_S = 5;
-/** Nach so vielen Sekunden zählt eine Box nur noch halb */
+/** After this many seconds a box only counts half */
 const HALF_LIFE_S = 40;
-/** So weit darf der Puls kurzzeitig vom Umfeld abweichen, bevor die Stelle ausgeklammert wird */
+/** How far the heart rate may briefly deviate from its surroundings before the spot is excluded */
 const DIP = 0.06, DIP_PAD = 15, DIP_REF = 80;
 const MIN_BEATS = 80;
 
 export interface Dfa {
   alpha: number;
-  /** Anteil korrigierter Schläge, 0 bis 1 */
+  /** Share of corrected beats, 0 to 1 */
   artifacts: number;
 }
 
-/** Zusammenhängende Schläge der letzten zwei Minuten; null, solange zu wenig da ist. */
+/** Continuous beats of the last two minutes; null while there are too few. */
 export function recentBeats(rr: [number, number][]): number[] | null {
   const out: number[] = [];
   let sum = 0;
   for (let i = rr.length - 1; i >= 0 && sum < WINDOW_MS; i--) {
-    // Nach Pause oder Verbindungsabbruch neu beginnen
+    // Start over after a pause or a lost connection
     if (i < rr.length - 1 && rr[i + 1][0] - rr[i][0] > MAX_GAP_S) break;
     out.push(rr[i][1]);
     sum += rr[i][1];
@@ -37,14 +37,14 @@ export function recentBeats(rr: [number, number][]): number[] | null {
 
 const median = (a: number[]) => [...a].sort((x, y) => x - y)[a.length >> 1];
 
-/** Teilt verpasste Schläge auf, verbindet doppelt erkannte und rückt verschobene zurecht. */
+/** Splits missed beats, merges beats detected twice and straightens out misplaced ones. */
 export function repair(raw: number[]): { rr: number[]; artifacts: number } {
   const rr: number[] = [];
   let bad = 0;
   for (let i = 0; i < raw.length; i++) {
     const near = [...raw.slice(Math.max(0, i - 5), i), ...raw.slice(i + 1, i + 6)];
     const m = median(near);
-    // Bei unruhigem Puls mehr Abweichung zulassen
+    // Allow more deviation when the heart rate is unsteady
     const tol = Math.max(0.08 * m, 5 * median(near.map(v => Math.abs(v - m))));
     const x = raw[i], next = raw[i + 1];
     if (Math.abs(x - m) <= tol) { rr.push(x); continue; }
@@ -58,7 +58,7 @@ export function repair(raw: number[]): { rr: number[]; artifacts: number } {
   return { rr, artifacts: bad / raw.length };
 }
 
-/** Markiert Stellen, an denen der Puls kurz stark vom Umfeld abweicht, samt Rand. */
+/** Marks spots where the heart rate briefly deviates strongly from its surroundings, including a margin. */
 function dips(rr: number[]): Uint8Array {
   const skip = new Uint8Array(rr.length);
   rr.forEach((_, i) => {
@@ -69,7 +69,7 @@ function dips(rr: number[]): Uint8Array {
   return skip;
 }
 
-/** Mittlerer quadrierter Abstand zur Ausgleichsgeraden in einer Box */
+/** Mean squared distance to the regression line within a box */
 function residual(y: number[], start: number, n: number): number {
   const mx = (n - 1) / 2;
   let my = 0;
@@ -83,7 +83,7 @@ function residual(y: number[], start: number, n: number): number {
   return Math.max(0, syy - (sxy * sxy) / sxx) / n;
 }
 
-/** null, wenn zu wenige brauchbare Schläge übrig bleiben */
+/** null if too few usable beats remain */
 export function dfaAlpha1(raw: number[]): Dfa | null {
   if (raw.length < MIN_BEATS) return null;
   const { rr, artifacts } = repair(raw);

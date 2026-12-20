@@ -7,7 +7,7 @@ const PATHS = {
   heart: 'M12 20.300 4.300 12.900a4.900 4.900 0 0 1 0-7 4.950 4.950 0 0 1 7 0l.7.700.7-.7a4.950 4.950 0 0 1 7 0 4.900 4.900 0 0 1 0 7z',
 } as const;
 
-/** Linien-Icons */
+/** Line icons */
 const LINES = {
   trainer: <><circle cx="12" cy="10" r="6.5" /><circle cx="12" cy="10" r="1.6" /><path d="M8.2 15.5 6 20.500M15.800 15.500 18 20.500M3.500 20.500h17" /></>,
   settings: <><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="2.500" /><circle cx="8" cy="17" r="2.500" /></>,

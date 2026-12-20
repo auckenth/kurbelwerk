@@ -1,45 +1,54 @@
 # Kurbelwerk
 
-Android-App (Capacitor, TypeScript, Preact) zum Fahren geplanter Einheiten von intervals.icu auf einem FTMS-Rollentrainer.
+Android app (Capacitor, TypeScript, Preact) for riding planned intervals.icu workouts on an FTMS smart trainer.
 
-## Einrichten
+## Setup
 
-1. **intervals.icu**: API-Schlüssel aus den Einstellungen („Developer Settings“) in der App eintragen.
-2. **Strava**: unter <https://www.strava.com/settings/api> eine eigene Anwendung anlegen (setzt ein Strava-Abo voraus), Callback-Domain `localhost`. Client-ID und Client-Secret in der App eintragen und verbinden.
-3. **Sensoren**: auf dem Startbildschirm Rollentrainer bzw. HF-Sensor antippen und koppeln. Danach verbindet die App selbst.
+1. **intervals.icu**: copy the API key from the settings ("Developer Settings") and enter it in the app.
+2. **Strava**: create your own application at <https://www.strava.com/settings/api> (requires a Strava subscription) with the callback domain `localhost`. Enter the client ID and client secret in the app and connect.
+3. **Sensors**: tap the trainer or HR sensor on the start screen and pair it. From then on the app connects by itself.
 
-Zugangsdaten liegen nur im privaten Speicher der App, nicht im Projekt.
+Credentials are stored only in the app's private storage, never in this project.
 
-## Entwickeln
+## Languages
+
+German, English, Italian, Spanish and French. The app follows the device language and falls back to English; the language can also be chosen in the settings.
+
+Each language has its own file in `src/i18n`. `de.ts` defines which texts exist, and the type check fails if another language is missing one. To add a language, create its file and register it in `src/i18n/index.ts`.
+
+## Development
 
 ```powershell
-npm run dev          # im Browser; mit http://localhost:5173/?demo sind Sensoren und Plan simuliert
-npm test             # Ablauf, Regelung, Bluetooth-Formate, FIT-Datei, Uploads
-npm run android:apk  # braucht JDK 21 und Android SDK (Plattform 37)
+npm run dev          # in the browser; http://localhost:5173/?demo simulates sensors and plan
+npm test             # session flow, resistance control, Bluetooth formats, FIT file, uploads, languages
+npm run android:apk  # requires JDK 21 and the Android SDK (platform 37)
 ```
 
-Java und SDK liegen auf diesem Rechner unter `dev-tools`. Vor dem APK-Build im selben Terminal setzen:
+On the development machine, Java and the SDK are located in `dev-tools` in the user's home folder. Set this in the same terminal before building the APK:
 
 ```powershell
 $env:JAVA_HOME = (Get-Item "$HOME\dev-tools\jdk\jdk-21*").FullName
 ```
 
-Die APK liegt danach unter `android/app/build/outputs/apk/debug/`.
+The APK is then written to `android/app/build/outputs/apk/debug/`.
 
-## Verhalten
+## Behaviour
 
-- **ERG**: Der Trainer bekommt die Zielleistung und hält sie unabhängig von der Trittfrequenz.
-- **Torque**: Das Drehmoment bleibt konstant, die Leistung wächst linear mit der Trittfrequenz. 200 W bei 80 U/min ergeben 250 W bei 100 U/min. Bezug ist die Trittfrequenz der Einheit, sonst der Wert aus den Einstellungen.
-- **FTP-Anpassung** ändert nur die Ziele der restlichen Einheit. TSS rechnet weiter mit der FTP von intervals.icu.
-- **Start** erfolgt immer von Hand. **Pause** folgt dem Treten: Steht die Kurbel drei Sekunden, pausiert die Einheit, beim Weitertreten läuft sie weiter. Eine gedrückte Pause bleibt, bis Start gedrückt wird. Nach dem Plan läuft die Aufzeichnung mit 50 % FTP weiter, bis die Einheit beendet wird.
-- **DFA α1** wird alle 2 s aus den letzten zwei Minuten RR-Intervallen berechnet (Boxgrößen 4 bis 16, überlappend, Halbwertszeit 40 s) und beginnt nach einer Pause neu; den ersten Wert gibt es nach 90 s. Fehlende und verschobene Schläge werden repariert, kurze Pulseinbrüche wie beim Trinken ausgeklammert. Andere Programme können deshalb leicht abweichende Werte zeigen. Die Grenzen 0,75 und 0,5 sind übliche Richtwerte, keine persönlichen Schwellen.
-- Fahrten werden alle 15 s lokal gesichert. Plan und Uploads holt die App selbst nach, sobald wieder Netz da ist.
+- **ERG**: the trainer receives the target power and holds it regardless of cadence.
+- **Torque**: torque stays constant, so power rises linearly with cadence. 200 W at 80 rpm become 250 W at 100 rpm. The reference is the cadence given in the workout, otherwise the value from the settings.
+- **FTP adjustment** only changes the targets for the rest of the workout. TSS is still calculated with the FTP from intervals.icu.
+- **Start** is always manual. **Pause** follows your pedalling: when the cranks have been still for three seconds the workout pauses, and it resumes when you start pedalling again. A pause set by button lasts until you press start. After the plan ends, recording continues at 50 % FTP until you end the workout.
+- **DFA α1** is calculated every 2 s from the last two minutes of RR intervals (box sizes 4 to 16, overlapping, half-life 40 s) and starts over after a pause; the first value appears after 90 s. Missing and misplaced beats are repaired, and short heart rate dips, such as when drinking, are excluded. Other programs may therefore show slightly different values. The limits 0.75 and 0.5 are common reference values, not personal thresholds.
+- **RR intervals** are written to the FIT file as `hrv` messages, each received beat exactly once and in order.
+- Rides are saved locally every 15 s. The app retries loading the plan and uploading rides by itself as soon as it is online again.
 
-## Aufbau
+## Structure
 
-| Ordner | Inhalt |
+| Folder | Contents |
 | --- | --- |
-| `src/core` | Trainingsmodell, Ablauf, Kennzahlen, Widerstandsregelung |
-| `src/ble` | Bluetooth-Formate, Verbindungen, Simulator |
-| `src/services` | intervals.icu, Strava, FIT-Export, Speicher |
-| `src/ui` | Oberfläche |
+| `src/core` | Workout model, session flow, metrics, resistance control |
+| `src/ble` | Bluetooth formats, connections, simulator |
+| `src/services` | intervals.icu, Strava, FIT export, storage |
+| `src/i18n` | Texts in all languages |
+| `src/ui` | User interface |
+| `icon` | App icon as SVG and PNG |

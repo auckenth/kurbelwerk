@@ -15,7 +15,7 @@ const workout: Workout = {
   ],
 };
 
-describe('Auto-Pause', () => {
+describe('Auto pause', () => {
   const hub = {
     reading: { power: null as number | null, cadence: null as number | null, speed: null as number | null },
     heartRate: 120, features: { power: true, simulation: true }, send: vi.fn(), onData: () => {}, onRR: () => {},
@@ -29,7 +29,7 @@ describe('Auto-Pause', () => {
   });
   afterEach(() => { r.stop(); vi.useRealTimers(); });
 
-  it('startet nur von Hand, auch wenn schon getreten wird', () => {
+  it('only starts manually, even if the rider is already pedalling', () => {
     hub.reading = { power: 150, cadence: 85, speed: 8 };
     pass(30);
     expect(r.session.phase).toBe('ready');
@@ -39,7 +39,7 @@ describe('Auto-Pause', () => {
     expect(r.session.phase).toBe('riding');
     expect(r.session.elapsed).toBe(5);
   });
-  it('wartet nach dem Start aufs Lostreten', () => {
+  it('waits for pedalling after the start', () => {
     r.togglePause();
     pass(10);
     expect(r.autoPaused).toBe(true);
@@ -47,12 +47,12 @@ describe('Auto-Pause', () => {
     pass(2);
     expect(r.session.phase).toBe('riding');
   });
-  it('pausiert beim Aufhören und läuft beim Weitertreten weiter', () => {
+  it('pauses when pedalling stops and resumes with it', () => {
     hub.reading = { power: 150, cadence: 85, speed: 8 };
     r.togglePause();
     pass(20);
     expect(r.session.phase).toBe('riding');
-    // Schwungrad läuft aus: Leistung wird noch gemeldet, die Kurbel steht
+    // The flywheel is coasting: power is still reported, the cranks are still
     hub.reading = { power: 60, cadence: 0, speed: 6 };
     pass(4);
     expect(r.session.phase).toBe('paused');
@@ -65,7 +65,7 @@ describe('Auto-Pause', () => {
     pass(2);
     expect(r.session.phase).toBe('riding');
   });
-  it('bleibt bei gedrückter Pause stehen, auch wenn weitergetreten wird', () => {
+  it('stays paused after a manual pause, even if pedalling continues', () => {
     hub.reading = { power: 150, cadence: 85, speed: 8 };
     r.togglePause();
     pass(5);
@@ -77,7 +77,7 @@ describe('Auto-Pause', () => {
     pass(2);
     expect(r.session.phase).toBe('riding');
   });
-  it('führt den Widerstand im Torque-Modus bei jedem Messwert sofort nach', () => {
+  it('updates the resistance at once for every reading in torque mode', () => {
     hub.reading = { power: 125, cadence: 90, speed: 8 };
     r.setMode('TORQUE');
     r.togglePause();
@@ -87,7 +87,7 @@ describe('Auto-Pause', () => {
     hub.onData();
     expect(hub.send).toHaveBeenLastCalledWith({ kind: 'power', watts: 150 });
   });
-  it('funktioniert mit Trainern, die nie eine Trittfrequenz melden', () => {
+  it('works with trainers that never report cadence', () => {
     hub.reading = { power: 150, cadence: 0, speed: 8 };
     r.togglePause();
     pass(5);
@@ -98,9 +98,9 @@ describe('Auto-Pause', () => {
   });
 });
 
-describe('Vorhergehender Abschnitt', () => {
+describe('Previous segment', () => {
   const ride = (s: Session, n: number) => { s.ride(); for (let i = 0; i < n; i++) s.tick({ ts: 1000 + s.elapsed, power: 200, cadence: 90, hr: 120, speed: 8 }); };
-  it('geht über Wiederholungen und Blöcke zurück und hängt die Zeit wieder an', () => {
+  it('goes back across repeats and blocks and adds the time again', () => {
     const s = new Session(workout, 250);
     ride(s, 200);
     expect([s.b, s.r, s.s, s.t]).toEqual([2, 0, 0, 20]);
@@ -112,7 +112,7 @@ describe('Vorhergehender Abschnitt', () => {
     expect([s.b, s.r, s.s]).toEqual([0, 0, 0]);
     expect(s.timeline().reduce((a, p) => a + p.dur, 0)).toBe(s.total);
   });
-  it('holt nach dem Planende den letzten Abschnitt zurück', () => {
+  it('brings back the last segment after the end of the plan', () => {
     const s = new Session(workout, 250);
     ride(s, 250);
     expect(s.planDone).toBe(true);
@@ -127,13 +127,13 @@ describe('DFA α1', () => {
   const rnd = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
   const gauss = () => Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd());
   const series = (n: number, f: () => number) => Array.from({ length: n }, () => 450 + f());
-  it('unterscheidet unkorrelierte und stark korrelierte Schlagfolgen', () => {
+  it('tells uncorrelated from strongly correlated beats', () => {
     expect(dfaAlpha1(series(4000, () => 5 * gauss()))!.alpha).toBeGreaterThan(0.45);
     expect(dfaAlpha1(series(4000, () => 5 * gauss()))!.alpha).toBeLessThan(0.65);
     let w = 0;
     expect(dfaAlpha1(series(2000, () => (w = 0.999 * w + 0.5 * gauss())))!.alpha).toBeCloseTo(1.5, 0);
   });
-  it('teilt verpasste, verbindet doppelte und rückt verschobene Schläge zurecht', () => {
+  it('splits missed beats, merges double ones and straightens out misplaced ones', () => {
     const even = () => Array.from({ length: 40 }, () => 500);
     const total = (a: number[]) => a.reduce((x, y) => x + y, 0);
     for (const change of [[20, 2, 1000], [20, 3, 1500], [20, 1, 180, 320], [20, 2, 420, 580]]) {
@@ -145,7 +145,7 @@ describe('DFA α1', () => {
       expect(fixed.artifacts).toBeGreaterThan(0);
     }
   });
-  it('springt bei fehlenden Schlägen nicht', () => {
+  it('does not jump when beats are missing', () => {
     const rr = series(260, () => 5 * gauss());
     const plain = dfaAlpha1(rr)!;
     for (const i of [250, 200, 130, 50]) rr.splice(i, 2, rr[i] + rr[i + 1]);
@@ -153,15 +153,15 @@ describe('DFA α1', () => {
     expect(Math.abs(dirty.alpha - plain.alpha)).toBeLessThan(0.1);
     expect(dirty.artifacts).toBeCloseTo(4 / 256);
   });
-  it('bleibt bei einem kurzen Pulseinbruch wie beim Trinken stabil', () => {
+  it('stays stable during a short heart rate dip such as when drinking', () => {
     const rr = series(260, () => 5 * gauss());
     const plain = dfaAlpha1(rr)!;
-    // Auf der Testfahrt gemessen: 113 -> 87 -> 123 Schläge pro Minute
+    // Measured on the test ride: 113 -> 87 -> 123 beats per minute
     const dip = [36, 44, 45, 60, 92, 120, 106, 97, 103, 142, 153, 242, 259, 287, 212, 162, 170, 148, 257, 248, 197, 146, 139, 125, 111, 106, 125, 190, 205, 177, 139, 191, 148, 135, 112, 116, 69, 44, 18];
     dip.forEach((d, i) => { rr[180 + i] += d; });
     expect(Math.abs(dfaAlpha1(rr)!.alpha - plain.alpha)).toBeLessThan(0.2);
   });
-  it('braucht 90 Sekunden ohne Unterbrechung', () => {
+  it('needs 90 seconds without interruption', () => {
     const beats = (from: number, n: number) => Array.from({ length: n }, (_, i) => [from + i * 0.5, 500] as [number, number]);
     expect(recentBeats(beats(0, 170))).toBeNull();
     expect(recentBeats(beats(0, 190))!.length).toBe(190);

@@ -1,5 +1,6 @@
 import { useId, useState } from 'preact/hooks';
 import type { Piece, Sample } from '../core/session';
+import { T } from '../i18n';
 import { clock, pieceLabel, useSize, zoneColor } from './parts';
 
 interface Props {
@@ -15,7 +16,7 @@ const LEFT = 42, RIGHT = 52, AXIS = 23, GAP = 12;
 
 interface Point { x: number; y: number }
 
-/** Mittelt auf höchstens einen Punkt je Pixel und trennt bei Lücken. */
+/** Averages to at most one point per pixel and breaks the line at gaps. */
 function trace(samples: Sample[], get: (s: Sample) => number | null | undefined, x: (t: number) => number, y: (v: number) => number, pxPerS: number): Point[][] {
   const n = Math.max(3, Math.ceil(1.5 / pxPerS));
   const runs: Point[][] = [];
@@ -37,12 +38,12 @@ const area = (runs: Point[][], base: number) =>
 
 interface Average { start: number; dur: number; power: number; hr: number | null; count: number }
 
-/** Mindestbreite einer Beschriftung in Pixeln und Mindestdauer für einen sinnvollen HF-Schnitt */
+/** Minimum width of a label in pixels and minimum duration for a meaningful HR average */
 const LABEL_W = 56, HR_MIN_S = 60;
-/** Nur so kurze, abgeschlossene Abschnitte (z. B. 40/20) teilen sich eine Angabe. */
+/** Only completed segments this short (such as 40/20) share one label. */
 const SHORT_S = 90;
 
-/** Durchschnitte je gefahrenem Abschnitt; kurze Wechsel werden zusammengefasst, zu Schmales bleibt ohne Angabe. */
+/** Averages per ridden segment; short alternations are grouped, anything too narrow gets no label. */
 export function averages(pieces: Piece[], samples: Sample[], elapsed: number, pxPerS: number): Average[] {
   const segs: { start: number; dur: number; count: number; seg: number; current: boolean }[] = [];
   for (const p of pieces) {
@@ -75,9 +76,9 @@ const tickStep = (total: number, w: number) =>
 interface Lane { id: string; label: string; get: (s: Sample) => number | null | undefined; lo: number; hi: number; pad: number; guides?: number[]; text: (v: number) => string }
 
 /**
- * Trainingsprotokoll. Der Plan liegt als blasses Profil im Hintergrund; die gefahrene
- * Leistung malt ihn in Zonenfarben aus. Je Abschnitt stehen
- * Durchschnittsleistung und -HF darin, dicht aufeinanderfolgende kurze teilen sich eine Angabe.
+ * Workout chart. The plan is a pale profile in the background, and the power ridden
+ * fills it in with the zone colours. Each segment shows its average power and HR;
+ * short segments in quick succession share one label.
  */
 export function Chart({ pieces, samples, elapsed, total, ftp, live }: Props) {
   const { ref, w, h } = useSize<HTMLDivElement>();
@@ -88,10 +89,10 @@ export function Chart({ pieces, samples, elapsed, total, ftp, live }: Props) {
   const px = pw / Math.max(1, total);
   const body = Math.max(0, h - AXIS);
 
-  // Während der Fahrt stehen HF, Trittfrequenz und DFA α1 groß in den Infofeldern.
+  // During the ride, HR, cadence and DFA α1 are shown large in the data fields.
   const lanes: Lane[] = live ? [] : [
-    { id: 'hr', label: 'HF', get: s => s.hr, lo: 90, hi: 160, pad: 5, text: v => String(Math.round(v)) },
-    { id: 'cad', label: 'TF', get: s => s.cadence, lo: 70, hi: 105, pad: 5, text: v => String(Math.round(v)) },
+    { id: 'hr', label: T.chart.hr, get: s => s.hr, lo: 90, hi: 160, pad: 5, text: v => String(Math.round(v)) },
+    { id: 'cad', label: T.chart.cadence, get: s => s.cadence, lo: 70, hi: 105, pad: 5, text: v => String(Math.round(v)) },
   ];
   if (!live && h > 260) lanes.push({ id: 'a1', label: 'α1', get: s => s.a1, lo: 0.4, hi: 1.2, pad: 0.05, guides: [0.75, 0.5], text: v => v.toFixed(2) });
   const laneH = Math.max(22, body * (lanes.length > 2 ? 0.115 : 0.15));
@@ -103,7 +104,8 @@ export function Chart({ pieces, samples, elapsed, total, ftp, live }: Props) {
   const yP = (v: number) => powerH - (Math.min(v, top) / top) * (powerH - 4);
 
   const last = samples[samples.length - 1];
-  const labels = averages(pieces, samples, elapsed, px);
+  // Very flat charts only have room for one line.
+  const labels = averages(pieces, samples, elapsed, px).map(a => (powerH < 75 ? { ...a, hr: null } : a));
   const power = trace(samples, s => s.power, x, yP, px);
   const step = tickStep(total, pw);
   const ticks = Array.from({ length: Math.floor(total / step) + 1 }, (_, i) => i * step);
@@ -117,7 +119,7 @@ export function Chart({ pieces, samples, elapsed, total, ftp, live }: Props) {
     <div class="chart" ref={ref} onPointerDown={move} onPointerMove={e => { if (e.pointerType === 'mouse' || e.buttons) move(e); }}
       onPointerUp={e => { if (e.pointerType !== 'mouse') setTimeout(() => setProbe(null), 2500); }} onPointerLeave={e => { if (e.pointerType === 'mouse') setProbe(null); }}>
       {w > 0 && h > 60 && (
-        <svg width={w} height={h} role="img" aria-label={`Trainingsprotokoll, ${clock(elapsed)} von ${clock(total)} gefahren`}>
+        <svg width={w} height={h} role="img" aria-label={T.chart.label(clock(elapsed), clock(total))}>
           <defs>
             <linearGradient id={fill} gradientUnits="userSpaceOnUse" x1={x(0)} x2={x(Math.max(1, elapsed))} y1={0} y2={0}>
               {pieces.filter(p => p.start < elapsed).flatMap((p, i) => [p.start, Math.min(elapsed, p.start + p.dur)].map((t, k) =>
@@ -134,7 +136,7 @@ export function Chart({ pieces, samples, elapsed, total, ftp, live }: Props) {
             return (
               <g key={i} class={`piece ${p.state}`}>
                 <path d={`M${x0},${powerH}V${y0 + r}q0,${-r} ${r},${-r}L${right - r},${y1}q${r},0 ${r},${r}V${powerH}Z`} fill={zoneColor(p.frac)} />
-                {label && <text x={(x0 + x1) / 2} y={powerH - 10} text-anchor="middle">{p.to == null ? 'frei' : Math.round(Math.abs((p.from ?? 0) - p.to) < 3 ? p.to : Math.max(p.from!, p.to))}</text>}
+                {label && <text x={(x0 + x1) / 2} y={powerH - 10} text-anchor="middle">{p.to == null ? T.free : Math.round(Math.abs((p.from ?? 0) - p.to) < 3 ? p.to : Math.max(p.from!, p.to))}</text>}
               </g>
             );
           })}
@@ -180,9 +182,9 @@ export function Chart({ pieces, samples, elapsed, total, ftp, live }: Props) {
       )}
       {at != null && hit && (
         <div class="tip" style={{ left: `${Math.min(w - 190, Math.max(4, x(at) + 10))}px` }}>
-          <b>{clock(at)}</b><span>Plan {pieceLabel(hit)}</span><span>Abschnitt {clock(hit.dur)}</span>
-          {seen && <><span>Leistung {seen.power ?? '--'} W</span><span>HF {seen.hr ?? '--'} bpm</span>
-            <span>Trittfrequenz {seen.cadence == null ? '--' : Math.round(seen.cadence)}</span>
+          <b>{clock(at)}</b><span>{T.chart.plan(pieceLabel(hit))}</span><span>{T.chart.step(clock(hit.dur))}</span>
+          {seen && <><span>{T.fields.power} {seen.power ?? '--'} W</span><span>{T.chart.hr} {seen.hr ?? '--'} bpm</span>
+            <span>{T.fields.cadence} {seen.cadence == null ? '--' : Math.round(seen.cadence)}</span>
             {seen.a1 != null && <span>DFA α1 {seen.a1.toFixed(2)}</span>}</>}
         </div>
       )}

@@ -1,11 +1,12 @@
 import { App } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
+import { T } from '../i18n';
 import { http, HttpError, HttpOptions, UserError } from './http';
 import { saveSettings, settings } from './settings';
 
 const REDIRECT = 'kurbelwerk://localhost/strava';
 const TOKEN_URL = 'https://www.strava.com/oauth/token';
-/** Strava stellt die Adresse ab 4.1.2027 um; antwortet die alte nicht mehr, wird die neue verwendet. */
+/** Strava changes the address on 4 Jan 2027; once the old one stops responding, the new one is used. */
 const BASES = ['https://www.strava.com/api/v3', 'https://api-v3.strava.com'];
 
 interface TokenResponse {
@@ -21,7 +22,7 @@ const tokenRequest = (form: Record<string, string>) => http<TokenResponse>(TOKEN
 });
 
 export async function startLogin() {
-  if (!/^\d+$/.test(settings.stravaId) || !settings.stravaSecret) throw new UserError('Zuerst Client-ID und Client-Secret eintragen.');
+  if (!/^\d+$/.test(settings.stravaId) || !settings.stravaSecret) throw new UserError(T.errors.stravaCredentials);
   const state = crypto.randomUUID();
   localStorage.setItem('strava-state', state);
   const q = new URLSearchParams({
@@ -35,12 +36,12 @@ async function finishLogin(url: string): Promise<boolean> {
   if (!url.startsWith(REDIRECT)) return false;
   const q = new URL(url).searchParams;
   const expected = localStorage.getItem('strava-state');
-  if (!expected || q.get('state') !== expected) throw new UserError('Die Strava-Anmeldung passt nicht zu dieser Anfrage. Bitte neu starten.');
+  if (!expected || q.get('state') !== expected) throw new UserError(T.errors.stravaMismatch);
   localStorage.removeItem('strava-state');
   void Browser.close().catch(() => {});
   const code = q.get('code');
-  if (q.get('error') || !code) throw new UserError('Strava-Anmeldung wurde abgebrochen.');
-  if (!(q.get('scope') ?? '').includes('activity:write')) throw new UserError('Strava braucht die Freigabe zum Hochladen von Aktivitäten.');
+  if (q.get('error') || !code) throw new UserError(T.errors.stravaCancelled);
+  if (!(q.get('scope') ?? '').includes('activity:write')) throw new UserError(T.errors.stravaScope);
   const t = await tokenRequest({ code, grant_type: 'authorization_code' });
   store(t, [t.athlete?.firstname, t.athlete?.lastname].filter(Boolean).join(' '));
   return true;
@@ -54,9 +55,9 @@ export function listenForLogin(done: (error: unknown) => void) {
 let refreshing: Promise<string> | null = null;
 async function token(): Promise<string> {
   const a = settings.strava;
-  if (!a) throw new UserError('Strava ist nicht verbunden.');
+  if (!a) throw new UserError(T.errors.stravaOff);
   if (a.expires - Date.now() / 1000 > 600) return a.access;
-  // Strava tauscht auch das Refresh-Token aus, daher nie zwei Erneuerungen gleichzeitig.
+  // Strava replaces the refresh token as well, so never run two refreshes at the same time.
   refreshing ??= tokenRequest({ grant_type: 'refresh_token', refresh_token: a.refresh })
     .then(t => { store(t, a.athlete); return t.access_token; })
     .finally(() => { refreshing = null; });
@@ -75,12 +76,12 @@ interface Upload { id: number; id_str?: string; error: string | null; activity_i
 const link = (id: number | string) => `https://www.strava.com/activities/${id}`;
 
 export class StillProcessing extends UserError {}
-/** Endgültig abgelehnt: Ein neuer Versuch muss neu hochladen. */
+/** Rejected for good: another attempt has to upload again. */
 export class StravaRejected extends UserError {}
 
 /**
- * Lädt hoch und wartet auf die Verarbeitung. Die Upload-ID wird sofort gemeldet,
- * damit ein späterer Versuch nur nachfragt und nicht doppelt hochlädt.
+ * Uploads and waits for processing. The upload ID is reported immediately so that
+ * a later attempt only asks for the status instead of uploading twice.
  */
 export async function uploadToStrava(
   fit: Uint8Array, name: string, externalId: string, uploadId: string | undefined, onId: (id: string) => Promise<void>,
@@ -105,8 +106,8 @@ export async function uploadToStrava(
     if (u.error) {
       const dup = /duplicate of.*?(\d{6,})/i.exec(u.error);
       if (dup) return link(dup[1]);
-      throw new StravaRejected(`Strava konnte die Datei nicht verarbeiten: ${u.error.replace(/<[^>]*>/g, '')}`);
+      throw new StravaRejected(T.errors.stravaRejected(u.error.replace(/<[^>]*>/g, '')));
     }
   }
-  throw new StillProcessing('Strava verarbeitet die Fahrt noch. Der Status wird beim nächsten Versuch abgefragt.');
+  throw new StillProcessing(T.errors.stravaProcessing);
 }

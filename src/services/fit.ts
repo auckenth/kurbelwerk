@@ -8,10 +8,10 @@ const strip = (o: Record<string, unknown>) =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null));
 const date = (ts: number) => new Date(ts * 1000);
 
-/** Erzeugt die FIT-Datei inklusive RR-Intervallen (hrv-Nachrichten). */
+/** Creates the FIT file including RR intervals (hrv messages). */
 export function encodeFit(ride: Pick<Ride, 'samples' | 'rr' | 'laps' | 'ftp'>): Uint8Array {
   const { samples, rr } = ride;
-  if (!samples.length) throw new Error('Keine Aufzeichnung vorhanden');
+  if (!samples.length) throw new Error('No recording available');
   const enc = new Encoder();
   const M = Profile.MesgNum as unknown as Record<string, number>;
   const put = (num: number, mesg: Record<string, unknown>) => { enc.onMesg(num, strip(mesg) as never); };
@@ -26,7 +26,7 @@ export function encodeFit(ride: Pick<Ride, 'samples' | 'rr' | 'laps' | 'ftp'>): 
 
   let distance = 0;
   let rrPos = 0;
-  /** Schreibt alle neuen Schläge bis zu diesem Zeitpunkt, je Nachricht höchstens fünf, Rest ungültig. */
+  /** Writes all new beats up to this time, at most five per message, the rest invalid. */
   const writeBeats = (until: number) => {
     const fresh: (number | null)[] = [];
     for (; rrPos < rr.length && rr[rrPos][0] < until; rrPos++) fresh.push(Math.round(rr[rrPos][1]) / 1000);
@@ -77,7 +77,7 @@ export function encodeFit(ride: Pick<Ride, 'samples' | 'rr' | 'laps' | 'ftp'>): 
   });
   put(M.ACTIVITY, {
     timestamp: date(end), totalTimerTime: samples.length, numSessions: 1, type: 'manual', event: 'activity', eventType: 'stop',
-    // FIT-Zeit zählt ab 31.12.1989, hier in Ortszeit
+    // FIT time counts from 31 Dec 1989, here in local time
     localTimestamp: end - 631065600 - date(end).getTimezoneOffset() * 60,
   });
   return enc.close();

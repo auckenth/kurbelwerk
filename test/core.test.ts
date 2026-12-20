@@ -30,8 +30,8 @@ const ride = (s: Session, n: number, from = 1_760_000_000) => {
   for (let i = 0; i < n; i++) s.tick(sample(t0 + i));
 };
 
-describe('Import von intervals.icu', () => {
-  it('übernimmt Rampen, Wiederholungen, Bereiche und Trittfrequenz', () => {
+describe('Import from intervals.icu', () => {
+  it('reads ramps, repeats, ranges and cadence', () => {
     const w = workout();
     expect(duration(w)).toBe(300 + 3 * 180 + 180);
     expect(w.blocks[0].steps[0]).toMatchObject({ from: 0.5, to: 0.75 });
@@ -41,15 +41,15 @@ describe('Import von intervals.icu', () => {
     expect(w.blocks[2].steps[0].from).toBeNull();
     expect(w.blocks[3].steps[0].from).toBeCloseTo(0.55);
   });
-  it('erkennt ausgeschriebene Wiederholungen', () => {
+  it('detects repeats that are written out', () => {
     const on = { duration: 60, power: { value: 120, units: '%ftp' } }, off = { duration: 30, power: { value: 50, units: '%ftp' } };
     const w = fromIntervals({ ...event, workout_doc: { ftp: 250, steps: [{ duration: 100, power: { value: 60, units: '%ftp' } }, on, off, on, off, on, off] } }, 250)!;
     expect(w.blocks.map(b => b.reps)).toEqual([1, 3]);
   });
 });
 
-describe('Ablauf', () => {
-  it('läuft durch alle Abschnitte und rollt danach aus', () => {
+describe('Session flow', () => {
+  it('runs through all segments and then cools down', () => {
     const s = new Session(workout(), 250);
     const total = s.total;
     ride(s, total);
@@ -58,7 +58,7 @@ describe('Ablauf', () => {
     expect(s.targetWatts).toBe(125);
     expect(s.timeline().reduce((a, p) => a + p.dur, 0)).toBe(total);
   });
-  it('ändert die FTP nur für den Rest', () => {
+  it('changes FTP for the rest only', () => {
     const s = new Session(workout(), 250);
     ride(s, 310);
     expect(s.targetWatts).toBe(275);
@@ -71,7 +71,7 @@ describe('Ablauf', () => {
     expect(t[2].from).toBeCloseTo(264);
     expect(t.reduce((a, p) => a + p.dur, 0)).toBe(s.total);
   });
-  it('passt Wiederholungen an, aber nie unter die laufende', () => {
+  it('adjusts repeats, but never below the current one', () => {
     const s = new Session(workout(), 250);
     expect(s.canChangeReps(1)).toBe(false);
     s.skip();
@@ -82,7 +82,7 @@ describe('Ablauf', () => {
     expect(s.block!.reps).toBe(1);
     expect(s.canChangeReps(-1)).toBe(false);
   });
-  it('springt weiter und verkürzt die Gesamtzeit', () => {
+  it('skips ahead and shortens the total time', () => {
     const s = new Session(workout(), 250);
     ride(s, 100);
     const total = s.total;
@@ -91,7 +91,7 @@ describe('Ablauf', () => {
     expect(s.t).toBe(0);
     expect(s.step.dur).toBe(120);
   });
-  it('eine Stunde bei FTP ergibt 100 TSS', () => {
+  it('one hour at FTP yields 100 TSS', () => {
     const s = new Session({ ...workout(), blocks: [{ reps: 1, repeat: false, steps: [{ dur: 3600, from: 1, to: 1 }] }] }, 250);
     expect(s.tssTotal).toBeCloseTo(100);
     s.ride();
@@ -101,19 +101,19 @@ describe('Ablauf', () => {
   });
 });
 
-describe('Widerstandsregelung', () => {
+describe('Resistance control', () => {
   const steady = (mode: 'ERG' | 'TORQUE', watts: number, reference: number, cadence: number | null) => {
     return resistance({ mode, watts, cadence: reference }, { power: 200, cadence, speed: 8 });
   };
-  it('ERG hält das Ziel unabhängig von der Trittfrequenz', () => {
+  it('ERG holds the target regardless of cadence', () => {
     for (const cadence of [60, 90, 110]) expect(steady('ERG', 250, 90, cadence)).toEqual({ kind: 'power', watts: 250 });
   });
-  it('Drehmoment: 200 W bei 80 U/min ergeben 250 W bei 100 U/min', () => {
+  it('torque: 200 W at 80 rpm become 250 W at 100 rpm', () => {
     expect(steady('TORQUE', 200, 80, 80)).toEqual({ kind: 'power', watts: 200 });
     expect(steady('TORQUE', 200, 80, 100)).toEqual({ kind: 'power', watts: 250 });
     expect(steady('TORQUE', 200, 80, 60)).toEqual({ kind: 'power', watts: 150 });
   });
-  it('gilt am simulierten Trainer in jedem Gang', () => {
+  it('holds on the simulated trainer in any gear', () => {
     for (const gear of [0.07, 0.13]) {
       const rider = new SimulatedRider();
       Object.assign(rider, { baseCadence: 100, gear, wobble: 0 });
@@ -126,32 +126,32 @@ describe('Widerstandsregelung', () => {
       expect(Math.abs(tail.reduce((x, y) => x + y) / tail.length - 250)).toBeLessThan(4);
     }
   });
-  it('hält ohne Trittfrequenz die Zielleistung', () => {
+  it('holds the target power without cadence', () => {
     expect(steady('TORQUE', 200, 80, null)).toEqual({ kind: 'power', watts: 200 });
   });
 });
 
-describe('Bluetooth-Formate', () => {
+describe('Bluetooth formats', () => {
   const dv = (...b: number[]) => new DataView(new Uint8Array(b).buffer);
-  it('liest Indoor Bike Data', () => {
-    // Geschwindigkeit 36 km/h, Trittfrequenz 90, Distanz, Leistung 250
+  it('parses Indoor Bike Data', () => {
+    // Speed 36 km/h, cadence 90, distance, power 250
     expect(P.parseIndoorBikeData(dv(0x54, 0, 0x10, 0x0e, 180, 0, 1, 0, 0, 250, 0))).toEqual({ speed: 10, cadence: 90, power: 250 });
   });
-  it('liest Herzfrequenz mit RR-Intervallen', () => {
+  it('parses heart rate with RR intervals', () => {
     expect(P.parseHeartRate(dv(0x10, 60, 0, 4, 0, 2))).toEqual({ hr: 60, rr: [1000, 500] });
     expect(P.parseHeartRate(dv(0x19, 60, 0, 9, 9, 0, 4))).toEqual({ hr: 60, rr: [1000] });
   });
-  it('erzeugt Steuerbefehle', () => {
+  it('builds control commands', () => {
     expect([...new Uint8Array(P.setTargetPower(300).buffer)]).toEqual([5, 0x2c, 1]);
     expect([...new Uint8Array(P.setSimulation(-0.015, 0.004, 0.51).buffer)]).toEqual([0x11, 0, 0, 0x6a, 0xff, 40, 51]);
   });
-  it('berechnet Trittfrequenz über den Zählerüberlauf', () => {
+  it('calculates cadence across the counter overflow', () => {
     expect(P.crankCadence({ revs: 65535, time: 65000 }, { revs: 0, time: (65000 + 683) & 0xffff })).toBeCloseTo(90, 0);
   });
 });
 
-describe('FIT-Datei', () => {
-  it('enthält Leistung, HF, Runden, Pausen und RR-Intervalle', () => {
+describe('FIT file', () => {
+  it('contains power, HR, laps, pauses and RR intervals', () => {
     const s = new Session(workout(), 250);
     const t0 = 1_760_000_000;
     ride(s, 310, t0);
