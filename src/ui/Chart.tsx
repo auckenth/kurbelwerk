@@ -11,7 +11,7 @@ interface Props {
   live: boolean;
 }
 
-const LEFT = 34, RIGHT = 44, AXIS = 20, GAP = 12;
+const LEFT = 42, RIGHT = 52, AXIS = 23, GAP = 12;
 
 interface Point { x: number; y: number }
 
@@ -38,7 +38,7 @@ const area = (runs: Point[][], base: number) =>
 interface Average { start: number; dur: number; power: number; hr: number | null; count: number }
 
 /** Mindestbreite einer Beschriftung in Pixeln und Mindestdauer für einen sinnvollen HF-Schnitt */
-const LABEL_W = 58, HR_MIN_S = 60;
+const LABEL_W = 56, HR_MIN_S = 60;
 /** Nur so kurze, abgeschlossene Abschnitte (z. B. 40/20) teilen sich eine Angabe. */
 const SHORT_S = 90;
 
@@ -70,7 +70,7 @@ export function averages(pieces: Piece[], samples: Sample[], elapsed: number, px
 }
 
 const tickStep = (total: number, w: number) =>
-  [60, 120, 300, 600, 900, 1200, 1800, 3600].find(s => (s / total) * w > 74) ?? 3600;
+  [60, 120, 300, 600, 900, 1200, 1800, 3600].find(s => (s / total) * w > 84) ?? 3600;
 
 interface Lane { id: string; label: string; get: (s: Sample) => number | null | undefined; lo: number; hi: number; pad: number; guides?: number[]; text: (v: number) => string }
 
@@ -140,18 +140,18 @@ export function Chart({ pieces, samples, elapsed, total, ftp, live }: Props) {
           })}
           <path class="ridden" d={area(power, powerH)} fill={`url(#${fill})`} />
           <line class="ftp-line" x1={LEFT} x2={LEFT + pw} y1={yP(ftp)} y2={yP(ftp)} />
-          <text class="axis" x={LEFT - 8} y={yP(ftp) + 4} text-anchor="end">FTP</text>
+          <text class="axis" x={LEFT - 8} y={yP(ftp) + 6} text-anchor="end">FTP</text>
           <path class="line power" d={line(power)} />
-          {live && last?.power != null && <text class="value" x={LEFT + pw + 10} y={Math.max(12, yP(last.power) + 5)}>{Math.round(last.power)}</text>}
+          {live && last?.power != null && <text class="value" x={LEFT + pw + 10} y={Math.max(17, yP(last.power) + 7)}>{Math.round(last.power)}</text>}
 
           {labels.map(a => {
             const mid = x(a.start + a.dur / 2), y = yP(a.power);
-            const inside = powerH - y > 50;
-            const y0 = inside ? powerH - (a.hr == null ? 12 : 28) : Math.max(a.hr == null ? 14 : 30, y - (a.hr == null ? 14 : 30));
+            const inside = powerH - y > 46;
+            const y0 = inside ? powerH - (a.hr == null ? 10 : 29) : Math.max(a.hr == null ? 18 : 37, y - (a.hr == null ? 12 : 32));
             return (
-              <g key={a.start} class={`avg ${inside ? 'inside' : ''}`} text-anchor="middle">
-                <text x={mid} y={y0}>{a.count > 1 ? 'Ø ' : ''}{Math.round(a.power)} W</text>
-                {a.hr != null && <text class="avg-hr" x={mid} y={y0 + 17}>♥ {Math.round(a.hr)}</text>}
+              <g key={a.start} class="avg" text-anchor="middle">
+                <text x={mid} y={y0}>{a.count > 1 ? 'Ø ' : ''}{Math.round(a.power)}{a.dur * px >= 80 ? ' W' : ''}</text>
+                {a.hr != null && <text class="avg-hr" x={mid} y={y0 + 20}>♥ {Math.round(a.hr)}</text>}
               </g>
             );
           })}
@@ -173,7 +173,7 @@ export function Chart({ pieces, samples, elapsed, total, ftp, live }: Props) {
             );
           })}
 
-          {ticks.map(t => <text key={t} class="axis" x={x(t)} y={h - 3} text-anchor="middle">{t === 0 ? '0' : clock(t)}</text>)}
+          {ticks.map(t => <text key={t} class="axis" x={x(t)} y={h - 4} text-anchor="middle">{t === 0 ? '0' : clock(t)}</text>)}
           {live && <line class="now" x1={x(elapsed)} x2={x(elapsed)} y1={0} y2={body} />}
           {at != null && <line class="probe" x1={x(at)} x2={x(at)} y1={0} y2={body} />}
         </svg>

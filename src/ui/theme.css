@@ -6,7 +6,7 @@
   --press: #20404f;
   --line: #234050;
   --chalk: #f4f7f5;
-  --muted: #8fabb8;
+  --muted: #a9c1cc;
   --pulse: #ff8fa6;
   --alpha: #8ee3d1;
   --ok: #3fc08d;
@@ -150,12 +150,12 @@ button.round { width: var(--touch); height: var(--touch); padding: 0; position: 
 .piece.done path { opacity: 0.2; }
 .piece.current path { opacity: 0.38; }
 .ridden { opacity: 0.85; }
-.piece text { fill: var(--chalk); font-size: 14px; font-weight: 600; }
+.piece text { fill: var(--chalk); font-size: 20px; font-weight: 600; }
 .base { stroke: var(--line); }
 .guide { stroke: var(--alpha); opacity: 0.35; }
 .ftp-line { stroke: var(--chalk); stroke-width: 1; opacity: 0.3; }
-.axis { fill: var(--muted); font-size: 13px; }
-.value { fill: var(--chalk); font-size: 16px; font-weight: 600; }
+.axis { fill: var(--muted); font-size: 17px; }
+.value { fill: var(--chalk); font-size: 21px; font-weight: 700; }
 .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .line.power { stroke: var(--chalk); stroke-width: 1.5; }
 .line.hr { stroke: var(--pulse); }
@@ -165,9 +165,9 @@ button.round { width: var(--touch); height: var(--touch); padding: 0; position: 
 .probe { stroke: var(--muted); stroke-width: 1; }
 .tip { position: absolute; top: 6px; width: 180px; display: grid; padding: 0.6rem 0.8rem; background: var(--raised); border-radius: 8px; pointer-events: none; font-size: 0.95rem; }
 
-.avg text { fill: var(--chalk); font-size: 16px; font-weight: 600; }
-.avg .avg-hr { font-size: 14px; font-weight: 500; }
-.avg.inside text { fill: #061219; }
+/* Dunkler Rand, damit die Schrift auf jeder Zonenfarbe und über Streifen lesbar bleibt */
+.avg text { fill: var(--chalk); font-size: 22px; font-weight: 700; stroke: var(--ground); stroke-width: 5px; stroke-linejoin: round; paint-order: stroke; }
+.avg .avg-hr { font-size: 19px; font-weight: 600; }
 
 /* Dialoge, Listen, Formulare */
 dialog { margin: auto; border: 0; padding: 0; background: #102531; color: inherit; border-radius: 18px; width: min(34rem, 92vw); max-height: 92vh; overflow-y: auto; }
@@ -206,5 +206,32 @@ dd { font-size: 1.5rem; font-weight: 600; line-height: 1.1; }
   .cockpit .bar { margin-block: -6px; }
   .transport .round.play { width: var(--touch); height: var(--touch); }
   .stepper span { min-width: 2.9rem; }
+  /* Handy: größere Schrift, hellere Nebentexte; Einheiten entfallen zugunsten der Zahlen */
+  :root { font-size: 16px; --muted: #c3d6de; --edge: 14px; }
+  body { font-weight: 600; }
+  small, h3 { font-weight: 600; }
+  .cockpit { gap: 8px; }
+  .home { gap: 6px; }
+  .past { opacity: 0.65; }
+  .calendar { gap: 3px 6px; }
+  .card { padding: 0.25rem 0.45rem 0; gap: 0; }
+  .card-name { font-size: 0.95rem; line-height: 1.12; }
+  .card-meta { font-size: 0.85rem; line-height: 1.25; flex-wrap: nowrap; white-space: nowrap; gap: 0.5rem; }
+  .weekday, .date { font-size: 0.9rem; line-height: 1.2; padding-left: 0.45rem; }
+  .preview { margin-inline: -0.45rem; width: calc(100% + 0.9rem); }
+  .now-title h1 { font-size: 1.6rem; }
+  .fields { column-gap: 12px; grid-template-columns: minmax(0, 1.45fr) repeat(var(--n), minmax(0, 1fr)); }
+  .field-main { font-size: min(3.4rem, calc(170cqw / var(--chars))); font-weight: 700; line-height: 1; }
+  .field:first-child .field-main { font-size: min(4.6rem, calc(150cqw / var(--chars))); line-height: 0.9; }
+  .field:not(:first-child) .field-main small { display: none; }
+  .piece path { opacity: 0.6; }
+  .ridden { opacity: 1; }
+}
+@media (max-height: 480px) and (max-width: 800px) {
+  .controls { column-gap: 0.3rem; }
+  .switch button { padding: 0 0.8rem; }
+  .transport { gap: 0; }
+  .stepper button { min-width: 42px; padding: 0 4px; }
+  .stepper span { min-width: 2.6rem; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

@@ -62,7 +62,7 @@ export const FIELDS: Record<string, Field> = {
   } },
   dfa: { name: 'DFA α1', get: r => {
     const d = r.dfa;
-    if (!d) return { main: '--', sub: r.hub.heartRate == null ? 'kein HF-Sensor' : 'braucht 2 min' };
+    if (!d) return { main: '--', sub: r.hub.heartRate == null ? 'kein HF-Sensor' : 'braucht 90 s' };
     if (d.artifacts > 0.05) return { main: d.alpha.toFixed(2), sub: `${Math.round(d.artifacts * 100)} % Artefakte`, tone: 'var(--muted)' };
     const [sub, tone] = dfaText(d.alpha);
     return { main: d.alpha.toFixed(2), sub, tone };

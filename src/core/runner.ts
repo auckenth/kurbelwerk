@@ -1,5 +1,5 @@
 import type { SensorHub } from '../ble/hub';
-import { Mode, ResistanceControl } from './control';
+import { Mode, resistance } from './control';
 import { Dfa, dfaAlpha1, recentBeats } from './dfa';
 import { rmssd } from './metrics';
 import { Session } from './session';
@@ -16,11 +16,10 @@ export class Runner {
   readonly rr: [number, number][] = [];
   /** Vom Fahrer gedrückte Pause endet nicht durch Weitertreten. */
   manualPause = false;
-  private control = new ResistanceControl();
   private lastSecond = Math.floor(Date.now() / 1000);
   private idle = 0;
   private cadenceSeen = false;
-  /** Wird alle 5 s aus den letzten zwei Minuten berechnet */
+  /** Wird alle 2 s aus den letzten zwei Minuten berechnet */
   dfa: Dfa | null = null;
   private timer: ReturnType<typeof setInterval>;
   onTick: () => void = () => {};
@@ -30,7 +29,11 @@ export class Runner {
     private readonly opts: { defaultCadence: number },
   ) {
     this.session = new Session(workout, ftp);
-    hub.onData = () => this.poll();
+    hub.onData = () => {
+      this.poll();
+      // Im Torque-Modus jedem Messwert sofort folgen, nicht erst im nächsten Sekundentakt
+      if (this.mode === 'TORQUE' && this.session.phase === 'riding') this.steer();
+    };
     hub.onRR = rr => {
       if (this.session.phase !== 'riding') return;
       const ts = Date.now() / 1000;
@@ -67,9 +70,10 @@ export class Runner {
       // Gestartet wird nur von Hand; Treten beendet lediglich eine automatische Pause.
       if (this.autoPaused) s.ride();
     } else if (++this.idle >= AUTO_PAUSE_S) s.pause();
-    if (ts % 5 === 0) {
+    if (ts % 2 === 0) {
       const beats = s.phase === 'riding' ? recentBeats(this.rr) : null;
-      this.dfa = beats && dfaAlpha1(beats);
+      // Bleiben nach einem Pulseinbruch zu wenige Schläge übrig, gilt der letzte Wert weiter.
+      this.dfa = beats && (dfaAlpha1(beats) ?? this.dfa);
     }
     s.tick({ ts, a1: this.dfa?.alpha ?? null, power: r.power, cadence: r.cadence, speed: r.speed, hr: this.hub.heartRate });
     this.steer();
@@ -78,7 +82,7 @@ export class Runner {
   private steer() {
     const s = this.session;
     if (s.phase !== 'riding') { this.hub.send({ kind: 'grade', grade: 0 }); return; }
-    this.hub.send(this.control.update({
+    this.hub.send(resistance({
       mode: this.mode, watts: s.targetWatts, cadence: this.referenceCadence,
     }, this.hub.reading));
   }

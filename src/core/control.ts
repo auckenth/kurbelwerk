@@ -25,15 +25,9 @@ export const CWA = 0.51; // kg/m, Luftdichte mal cwA; Kraft = 0.5 * CWA * v²
 /** Leistung bei festem Drehmoment: 200 W bei 80 U/min ergeben 250 W bei 100 U/min. */
 export const torquePower = (watts: number, reference: number, cadence: number) => (watts * cadence) / reference;
 
-export class ResistanceControl {
-  private cadence: number | null = null;
-
-  /** Einmal pro Sekunde aufrufen. */
-  update(req: Request, r: Reading): Command {
-    // Leicht geglättet, damit einzelne Messwerte den Widerstand nicht springen lassen
-    this.cadence = r.cadence == null ? null : this.cadence == null ? r.cadence : this.cadence + 0.7 * (r.cadence - this.cadence);
-    if (req.watts == null) return { kind: 'grade', grade: 0.01 };
-    if (req.mode === 'ERG' || this.cadence == null) return { kind: 'power', watts: Math.round(req.watts) };
-    return { kind: 'power', watts: Math.round(torquePower(req.watts, req.cadence, this.cadence)) };
-  }
+/** Befehl zum aktuellen Messwert; bewusst ungeglättet, damit der Widerstand sofort folgt. */
+export function resistance(req: Request, r: Reading): Command {
+  if (req.watts == null) return { kind: 'grade', grade: 0.01 };
+  if (req.mode === 'ERG' || r.cadence == null) return { kind: 'power', watts: Math.round(req.watts) };
+  return { kind: 'power', watts: Math.round(torquePower(req.watts, req.cadence, r.cadence)) };
 }

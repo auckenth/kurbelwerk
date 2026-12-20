@@ -55,7 +55,7 @@ export function Cockpit({ runner: r }: { runner: Runner }) {
           return (
             <div class="field" key={id}>
               <span class="field-name">{f.name}</span>
-              <span class="field-main">{v.main}{v.unit && <small>{v.unit}</small>}</span>
+              <span class="field-main" style={{ '--chars': Math.max(3, v.main.length) }}>{v.main}{v.unit && <small>{v.unit}</small>}</span>
               <span class="field-sub">{v.tone !== undefined && <i class="dot" style={{ background: v.tone }} />}{v.sub}</span>
               {v.progress != null && <span class="progress"><i style={{ width: `${Math.min(100, v.progress * 100)}%` }} /></span>}
             </div>
@@ -65,7 +65,7 @@ export function Cockpit({ runner: r }: { runner: Runner }) {
 
       <section class="controls">
         <div class="switch" role="radiogroup" aria-label="Widerstandsmodus">
-          {([['ERG', 'ERG'], ['TORQUE', 'Drehmoment']] as const).map(([m, label]) => (
+          {([['ERG', 'ERG'], ['TORQUE', 'Torque']] as const).map(([m, label]) => (
             <button key={m} role="radio" aria-checked={r.mode === m} onClick={() => setMode(m)}>{label}</button>
           ))}
         </div>

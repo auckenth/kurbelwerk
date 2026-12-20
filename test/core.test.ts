@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Decoder, Stream } from '@garmin/fitsdk';
-import { ResistanceControl } from '../src/core/control';
+import { resistance } from '../src/core/control';
 import { Session } from '../src/core/session';
 import { duration, fromIntervals, IcuEvent } from '../src/core/workout';
 import * as P from '../src/ble/protocol';
@@ -103,10 +103,7 @@ describe('Ablauf', () => {
 
 describe('Widerstandsregelung', () => {
   const steady = (mode: 'ERG' | 'TORQUE', watts: number, reference: number, cadence: number | null) => {
-    const c = new ResistanceControl();
-    let cmd = c.update({ mode, watts, cadence: reference }, { power: 200, cadence, speed: 8 });
-    for (let i = 0; i < 10; i++) cmd = c.update({ mode, watts, cadence: reference }, { power: 200, cadence, speed: 8 });
-    return cmd;
+    return resistance({ mode, watts, cadence: reference }, { power: 200, cadence, speed: 8 });
   };
   it('ERG hält das Ziel unabhängig von der Trittfrequenz', () => {
     for (const cadence of [60, 90, 110]) expect(steady('ERG', 250, 90, cadence)).toEqual({ kind: 'power', watts: 250 });
@@ -116,21 +113,14 @@ describe('Widerstandsregelung', () => {
     expect(steady('TORQUE', 200, 80, 100)).toEqual({ kind: 'power', watts: 250 });
     expect(steady('TORQUE', 200, 80, 60)).toEqual({ kind: 'power', watts: 150 });
   });
-  it('folgt einem Wechsel der Trittfrequenz innerhalb weniger Sekunden', () => {
-    const c = new ResistanceControl();
-    const at = (cadence: number) => c.update({ mode: 'TORQUE', watts: 200, cadence: 80 }, { power: 200, cadence, speed: 8 });
-    at(80); at(100); at(100);
-    expect(Math.abs((at(100) as { watts: number }).watts - 250)).toBeLessThanOrEqual(2);
-  });
   it('gilt am simulierten Trainer in jedem Gang', () => {
     for (const gear of [0.07, 0.13]) {
       const rider = new SimulatedRider();
       Object.assign(rider, { baseCadence: 100, gear, wobble: 0 });
-      const c = new ResistanceControl();
       const tail: number[] = [];
       for (let i = 0; i < 80; i++) {
         const r = rider.step();
-        rider.command = c.update({ mode: 'TORQUE', watts: 200, cadence: 80 }, r);
+        rider.command = resistance({ mode: 'TORQUE', watts: 200, cadence: 80 }, r);
         if (i >= 40) tail.push(r.power);
       }
       expect(Math.abs(tail.reduce((x, y) => x + y) / tail.length - 250)).toBeLessThan(4);

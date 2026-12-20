@@ -152,6 +152,7 @@ export class SensorHub {
         else if (rpm == null && Date.now() - this.crankAt > 2000) { this.bike.cadence = 0; this.cadenceAt = Date.now(); }
       }
       this.crank = c;
+      this.onData();
     }).catch(() => {});
     await BleClient.write(id, P.FTMS, P.CONTROL_POINT, P.requestControl());
     await BleClient.write(id, P.FTMS, P.CONTROL_POINT, P.startTraining()).catch(() => {});

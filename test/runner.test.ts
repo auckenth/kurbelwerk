@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SensorHub } from '../src/ble/hub';
-import { dfaAlpha1, recentBeats } from '../src/core/dfa';
+import { dfaAlpha1, recentBeats, repair } from '../src/core/dfa';
 import { Runner } from '../src/core/runner';
 import { Session } from '../src/core/session';
 import type { Step, Workout } from '../src/core/workout';
@@ -77,6 +77,16 @@ describe('Auto-Pause', () => {
     pass(2);
     expect(r.session.phase).toBe('riding');
   });
+  it('führt den Widerstand im Torque-Modus bei jedem Messwert sofort nach', () => {
+    hub.reading = { power: 125, cadence: 90, speed: 8 };
+    r.setMode('TORQUE');
+    r.togglePause();
+    pass(5);
+    expect(hub.send).toHaveBeenLastCalledWith({ kind: 'power', watts: 125 });
+    hub.reading = { power: 125, cadence: 108, speed: 9 };
+    hub.onData();
+    expect(hub.send).toHaveBeenLastCalledWith({ kind: 'power', watts: 150 });
+  });
   it('funktioniert mit Trainern, die nie eine Trittfrequenz melden', () => {
     hub.reading = { power: 150, cadence: 0, speed: 8 };
     r.togglePause();
@@ -123,17 +133,38 @@ describe('DFA α1', () => {
     let w = 0;
     expect(dfaAlpha1(series(2000, () => (w = 0.999 * w + 0.5 * gauss())))!.alpha).toBeCloseTo(1.5, 0);
   });
-  it('bleibt bei einzelnen Aussetzern stabil und meldet sie', () => {
+  it('teilt verpasste, verbindet doppelte und rückt verschobene Schläge zurecht', () => {
+    const even = () => Array.from({ length: 40 }, () => 500);
+    const total = (a: number[]) => a.reduce((x, y) => x + y, 0);
+    for (const change of [[20, 2, 1000], [20, 3, 1500], [20, 1, 180, 320], [20, 2, 420, 580]]) {
+      const [at, n, ...beats] = change, rr = even();
+      rr.splice(at, n, ...beats);
+      const fixed = repair(rr);
+      expect(fixed.rr).toEqual(even());
+      expect(total(fixed.rr)).toBe(total(rr));
+      expect(fixed.artifacts).toBeGreaterThan(0);
+    }
+  });
+  it('springt bei fehlenden Schlägen nicht', () => {
     const rr = series(260, () => 5 * gauss());
     const plain = dfaAlpha1(rr)!;
-    rr[50] *= 2; rr[130] /= 2; rr[200] *= 2;
+    for (const i of [250, 200, 130, 50]) rr.splice(i, 2, rr[i] + rr[i + 1]);
     const dirty = dfaAlpha1(rr)!;
     expect(Math.abs(dirty.alpha - plain.alpha)).toBeLessThan(0.1);
-    expect(dirty.artifacts).toBeCloseTo(3 / 260);
+    expect(dirty.artifacts).toBeCloseTo(4 / 256);
   });
-  it('braucht zwei Minuten ohne Unterbrechung', () => {
+  it('bleibt bei einem kurzen Pulseinbruch wie beim Trinken stabil', () => {
+    const rr = series(260, () => 5 * gauss());
+    const plain = dfaAlpha1(rr)!;
+    // Auf der Testfahrt gemessen: 113 -> 87 -> 123 Schläge pro Minute
+    const dip = [36, 44, 45, 60, 92, 120, 106, 97, 103, 142, 153, 242, 259, 287, 212, 162, 170, 148, 257, 248, 197, 146, 139, 125, 111, 106, 125, 190, 205, 177, 139, 191, 148, 135, 112, 116, 69, 44, 18];
+    dip.forEach((d, i) => { rr[180 + i] += d; });
+    expect(Math.abs(dfaAlpha1(rr)!.alpha - plain.alpha)).toBeLessThan(0.2);
+  });
+  it('braucht 90 Sekunden ohne Unterbrechung', () => {
     const beats = (from: number, n: number) => Array.from({ length: n }, (_, i) => [from + i * 0.5, 500] as [number, number]);
-    expect(recentBeats(beats(0, 200))).toBeNull();
+    expect(recentBeats(beats(0, 170))).toBeNull();
+    expect(recentBeats(beats(0, 190))!.length).toBe(190);
     expect(recentBeats(beats(0, 300))!.length).toBe(240);
     expect(recentBeats([...beats(0, 300), ...beats(500, 100)])).toBeNull();
   });

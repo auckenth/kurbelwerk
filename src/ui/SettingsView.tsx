@@ -55,16 +55,11 @@ export function SettingsView() {
           {state.stravaError && <p class="error">{state.stravaError}</p>}
         </section>
         <section>
-          <h2>Drehmoment-Modus</h2>
+          <h2>Torque-Modus</h2>
           <label>Trittfrequenz ohne Vorgabe (U/min)
             <input type="number" min={50} max={130} value={settings.defaultCadence}
               onChange={e => { const v = Math.round(+e.currentTarget.value); if (v >= 50 && v <= 130) save({ defaultCadence: v }); else e.currentTarget.value = String(settings.defaultCadence); }} /></label>
-          <p>Der Widerstand bleibt gleich, egal wie schnell du trittst. Beispiel: Ein Ziel von 200 W bei 80 U/min ergibt 250 W bei 100 U/min. Gibt die Einheit eine Trittfrequenz vor, gilt diese.</p>
-        </section>
-        <section>
-          <h2>Demobetrieb</h2>
-          <p>Simuliert Trainer, Brustgurt und Trainingsplan. Demofahrten werden nie hochgeladen.</p>
-          <button onClick={() => { save({ demo: !settings.demo }); location.reload(); }}>{settings.demo ? 'Demobetrieb beenden' : 'Demobetrieb starten'}</button>
+          <p>Das Drehmoment bleibt gleich, egal wie schnell du trittst. Beispiel: Ein Ziel von 200 W bei 80 U/min ergibt 250 W bei 100 U/min. Gibt die Einheit eine Trittfrequenz vor, gilt diese.</p>
         </section>
       </div>
     </main>

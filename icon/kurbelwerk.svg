@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="18 18 72 72">
+  <title>Kurbelwerk</title>
+  <path fill="#0A1A24" d="M18 18h72v72H18z"/>
+  <path fill="#3F93DD" d="M27 74V60L41 48V74Z"/>
+  <path fill="#D9AB2B" d="M43 74V34H53V74Z"/>
+  <path fill="#7F98A0" d="M55 74V58H63V74Z"/>
+  <path fill="#E67A2E" d="M65 74V30H73V74Z"/>
+  <path fill="#7F98A0" d="M75 74V56L82 62V74Z"/>
+</svg>

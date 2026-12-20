@@ -26,6 +26,9 @@ const defaults: Settings = {
   mode: 'ERG', defaultCadence: 90, demo: false, version: 3,
 };
 
+/** Simulierte Sensoren und Beispielplan, nur beim Entwickeln über http://localhost:5173/?demo */
+const demo = import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('demo');
+
 const KEY = 'settings';
 const load = (): Settings => {
   try {
@@ -37,8 +40,8 @@ const load = (): Settings => {
     }
     // Bis Version 2 hieß der Drehmoment-Modus SIM.
     if (stored && stored.mode !== 'ERG') stored.mode = 'TORQUE';
-    return { ...defaults, ...stored, version: defaults.version };
-  } catch { return { ...defaults }; }
+    return { ...defaults, ...stored, version: defaults.version, demo };
+  } catch { return { ...defaults, demo }; }
 };
 export const settings: Settings = load();
 export function saveSettings(patch: Partial<Settings>) {
