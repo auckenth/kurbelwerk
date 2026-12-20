@@ -26,18 +26,15 @@ export function encodeFit(ride: Pick<Ride, 'samples' | 'rr' | 'laps' | 'ftp'>): 
 
   let distance = 0;
   let rrPos = 0;
-  let beats: (number | null)[] = [];
-  const addBeats = (until: number) => {
-    for (; rrPos < rr.length && rr[rrPos][0] < until; rrPos++) {
-      beats.push(rr[rrPos][1] / 1000);
-      if (beats.length === 5) flushBeats();
+  /** Schreibt alle neuen Schläge bis zu diesem Zeitpunkt, je Nachricht höchstens fünf, Rest ungültig. */
+  const writeBeats = (until: number) => {
+    const fresh: (number | null)[] = [];
+    for (; rrPos < rr.length && rr[rrPos][0] < until; rrPos++) fresh.push(Math.round(rr[rrPos][1]) / 1000);
+    for (let i = 0; i < fresh.length; i += 5) {
+      const time = fresh.slice(i, i + 5);
+      while (time.length < 5) time.push(null);
+      enc.onMesg(M.HRV, { time } as never);
     }
-  };
-  const flushBeats = () => {
-    if (!beats.length) return;
-    while (beats.length < 5) beats.push(null);
-    enc.onMesg(M.HRV, { time: beats } as never);
-    beats = [];
   };
   samples.forEach((s, i) => {
     if (i && s.ts - samples[i - 1].ts > 1) {
@@ -49,10 +46,9 @@ export function encodeFit(ride: Pick<Ride, 'samples' | 'rr' | 'laps' | 'ftp'>): 
       timestamp: date(s.ts), power: s.power == null ? null : Math.round(s.power),
       cadence: s.cadence == null ? null : Math.round(s.cadence), heartRate: s.hr, speed: s.speed, distance,
     });
-    addBeats(s.ts + 1);
+    writeBeats(s.ts + 1);
   });
-  addBeats(Infinity);
-  flushBeats();
+  writeBeats(Infinity);
   put(M.EVENT, { timestamp: date(end), event: 'timer', eventType: 'stopAll' });
 
   const summary = (from: number, to: number) => {
