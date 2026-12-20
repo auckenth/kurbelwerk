@@ -6,19 +6,9 @@ Android app (Capacitor, TypeScript, Preact) for riding planned intervals.icu wor
 
 ![Calendar with planned workouts](docs/calendar.png)
 
-The screenshots show the demo mode with simulated data.
-
 ## Supported trainers
 
-The app controls trainers through the Bluetooth standard FTMS (Fitness Machine Service), which most current smart trainers support. So far it has only been tested on a single trainer, so reports about other models are welcome.
-
-For Tacx it depends on the model, according to [Garmin's compatibility table](https://developer.garmin.com/tacx-trainer/overview):
-
-| Tacx model | FTMS control |
-| --- | --- |
-| NEO 3M, NEO Bike Plus, FLUX 2, FLUX S | Yes |
-| NEO Bike Smart | With firmware 4.5.0 or later |
-| NEO 2T, NEO 2, NEO, Flow, Vortex, Bushido, Genius, Magnum, Alpine | No |
+The app controls trainers through the Bluetooth standard FTMS (Fitness Machine Service), which most current smart trainers support. So far it has only been tested on a single trainer (Wahoo KICKR CORE), so reports about other models are welcome.
 
 Trainers that only support ANT+ do not work. Heart rate sensors need standard Bluetooth heart rate; DFA α1 also requires RR intervals, which chest straps usually provide.
 
