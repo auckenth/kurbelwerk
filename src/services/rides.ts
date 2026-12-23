@@ -1,4 +1,5 @@
-import type { Lap, Sample } from '../core/session';
+import type { Lap, Progress, Sample } from '../core/session';
+import type { Workout } from '../core/workout';
 import { encodeFit } from './fit';
 import { explain, HttpError, UserError } from './http';
 import { uploadToIntervals } from './intervals';
@@ -33,7 +34,14 @@ export interface Ride {
   /** [Unix time in s, RR in ms] */
   rr: [number, number][];
   uploads: Record<Service, UploadState>;
+  /** Only until the ride is finished: what is needed to continue it */
+  resume?: { workout: Workout; progress: Progress };
 }
+
+/** After a longer break it would no longer be one ride. */
+const RESUME_MAX_AGE_S = 6 * 3600;
+export const canResume = (r: Ride) =>
+  !r.finished && !!r.resume && r.samples.length > 0 && Date.now() / 1000 - r.samples[r.samples.length - 1].ts < RESUME_MAX_AGE_S;
 
 let dbp: Promise<IDBDatabase> | null = null;
 const open = () => (dbp ??= new Promise<IDBDatabase>((ok, fail) => {

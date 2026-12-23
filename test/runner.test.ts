@@ -87,11 +87,45 @@ describe('Auto pause', () => {
     hub.onData();
     expect(hub.send).toHaveBeenLastCalledWith({ kind: 'power', watts: 150 });
   });
+  const watts = () => (hub.send.mock.lastCall![0] as { watts: number }).watts;
+  it('raises the power gradually after the start and after a pause', () => {
+    hub.reading = { power: 125, cadence: 90, speed: 8 };
+    r.togglePause();
+    expect(watts()).toBe(63);
+    pass(5);
+    expect(watts()).toBeGreaterThan(80);
+    expect(watts()).toBeLessThan(125);
+    pass(5);
+    expect(watts()).toBe(125);
+    hub.reading = { power: 0, cadence: 0, speed: 5 };
+    pass(5);
+    expect(r.autoPaused).toBe(true);
+    hub.reading = { power: 60, cadence: 90, speed: 8 };
+    pass(1);
+    expect(watts()).toBe(63);
+    pass(10);
+    expect(watts()).toBe(125);
+  });
+  it('backs off in ERG mode when the cadence collapses and recovers with it', () => {
+    hub.reading = { power: 125, cadence: 90, speed: 8 };
+    r.togglePause();
+    pass(12);
+    hub.reading = { power: 125, cadence: 40, speed: 6 };
+    hub.onData();
+    expect(watts()).toBe(80);
+    expect(r.easing).toBe(true);
+    hub.reading = { power: 80, cadence: 60, speed: 7 };
+    hub.onData();
+    expect(watts()).toBe(125);
+    expect(r.easing).toBe(false);
+  });
   it('works with trainers that never report cadence', () => {
     hub.reading = { power: 150, cadence: 0, speed: 8 };
     r.togglePause();
     pass(5);
     expect(r.session.phase).toBe('riding');
+    pass(5);
+    expect(watts()).toBe(125);
     hub.reading = { power: 0, cadence: 0, speed: 0 };
     pass(4);
     expect(r.session.phase).toBe('paused');
@@ -119,6 +153,27 @@ describe('Previous segment', () => {
     s.previous();
     expect(s.planDone).toBe(false);
     expect([s.b, s.s, s.t]).toEqual([2, 0, 0]);
+  });
+});
+
+describe('Continue a ride', () => {
+  const tick = (s: Session, n: number, from: number) => { s.ride(); for (let i = 0; i < n; i++) s.tick({ ts: from + i, power: 150 + (i % 60), cadence: 90, hr: 120, speed: 8 }); };
+  it('goes on exactly as if the ride had never been cut off', () => {
+    const a = new Session(workout, 250);
+    tick(a, 70, 1000);
+    a.changeReps(1); a.adjustFtp(-10);
+    tick(a, 5, 1070);
+    const saved = structuredClone({ progress: a.progress(), samples: a.samples });
+    // Recorded after the position was saved
+    saved.samples.push(saved.samples[0]);
+    const b = new Session(workout, 250);
+    b.restore(saved.progress, saved.samples);
+    expect(b.phase).toBe('paused');
+    for (const s of [a, b]) { tick(s, 60, 2000); s.end(); }
+    expect(b.timeline()).toEqual(a.timeline());
+    expect(b.laps).toEqual(a.laps);
+    expect(b.samples).toEqual(a.samples);
+    expect([b.tssDone, b.tssTotal, b.remaining]).toEqual([a.tssDone, a.tssTotal, a.remaining]);
   });
 });
 

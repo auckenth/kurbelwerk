@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Decoder, Stream } from '@garmin/fitsdk';
-import { resistance } from '../src/core/control';
+import { cadenceEase, lowCadence, resistance } from '../src/core/control';
 import { Session } from '../src/core/session';
 import { duration, fromIntervals, IcuEvent } from '../src/core/workout';
 import * as P from '../src/ble/protocol';
@@ -107,6 +107,11 @@ describe('Resistance control', () => {
   };
   it('ERG holds the target regardless of cadence', () => {
     for (const cadence of [60, 90, 110]) expect(steady('ERG', 250, 90, cadence)).toEqual({ kind: 'power', watts: 250 });
+  });
+  it('allows workouts with a low cadence without backing off', () => {
+    expect(cadenceEase(45, lowCadence(45))).toBe(1);
+    expect(cadenceEase(45, lowCadence(90))).toBeLessThan(1);
+    expect(cadenceEase(0, lowCadence())).toBe(0.3);
   });
   it('torque: 200 W at 80 rpm become 250 W at 100 rpm', () => {
     expect(steady('TORQUE', 200, 80, 80)).toEqual({ kind: 'power', watts: 200 });

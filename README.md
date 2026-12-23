@@ -43,13 +43,13 @@ The APK is then written to `android/app/build/outputs/apk/debug/`.
 
 ## Behaviour
 
-- **ERG**: the trainer receives the target power and holds it regardless of cadence.
+- **ERG**: the trainer receives the target power and holds it regardless of cadence. Below 50 rpm (or 80 % of the cadence given in the workout, if that is lower) it backs off so that the cranks do not get stuck, and after a start or pause the power rises to the target within eight seconds.
 - **Torque**: torque stays constant, so power rises linearly with cadence. 200 W at 80 rpm become 250 W at 100 rpm. The reference is the cadence given in the workout, otherwise the value from the settings.
 - **FTP adjustment** only changes the targets for the rest of the workout. TSS is still calculated with the FTP from intervals.icu.
 - **Start** is always manual. **Pause** follows your pedalling: when the cranks have been still for three seconds the workout pauses, and it resumes when you start pedalling again. A pause set by button lasts until you press start. After the plan ends, recording continues at 50 % FTP until you end the workout.
 - **DFA α1** is calculated every 2 s from the last two minutes of RR intervals (box sizes 4 to 16, overlapping, half-life 40 s) and starts over after a pause; the first value appears after 90 s. Missing and misplaced beats are repaired, and short heart rate dips, such as when drinking, are excluded. Other programs may therefore show slightly different values. The limits 0.75 and 0.5 are common reference values, not personal thresholds.
 - **RR intervals** are written to the FIT file as `hrv` messages, each received beat exactly once and in order.
-- Rides are saved locally every 15 s. The app retries loading the plan and uploading rides by itself as soon as it is online again.
+- Rides are saved locally every 15 s. If the app was closed during a ride, it can be continued from the last saved position for up to six hours. The app retries loading the plan and uploading rides by itself as soon as it is online again.
 
 ## Structure
 

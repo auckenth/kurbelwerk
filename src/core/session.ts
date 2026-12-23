@@ -26,6 +26,19 @@ export interface Piece {
 
 export interface Lap { start: number; end: number }
 
+/** Position within the workout, saved so that a ride can be continued after a crash */
+export interface Progress {
+  blocks: Block[];
+  b: number; r: number; s: number; t: number;
+  elapsed: number;
+  ftp: number;
+  planDone: boolean;
+  laps: Lap[];
+  donePieces: Piece[];
+  pieceStart: number; pieceT: number; seg: number;
+  lapStart: number | null;
+}
+
 export type Phase = 'ready' | 'riding' | 'paused' | 'ended';
 
 const COOLDOWN: Step = { dur: 0, from: FREE_FRACTION, to: FREE_FRACTION, text: 'Ausrollen' };
@@ -54,6 +67,21 @@ export class Session {
   constructor(readonly workout: Workout, readonly baseFtp: number) {
     this.blocks = structuredClone(workout.blocks);
     this.ftp = baseFtp;
+  }
+
+  /** Copy of the current position; samples are stored separately. */
+  progress(): Progress {
+    const { blocks, b, r, s, t, elapsed, ftp, planDone, laps, donePieces, pieceStart, pieceT, seg, lapStart } = this;
+    return structuredClone({ blocks, b, r, s, t, elapsed, ftp, planDone, laps, donePieces, pieceStart, pieceT, seg, lapStart });
+  }
+
+  /** Continues a saved ride; it stays paused until the rider starts it. */
+  restore(p: Progress, samples: Sample[]) {
+    Object.assign(this, structuredClone(p));
+    this.samples = samples.slice(0, p.elapsed);
+    this.stats = new PowerStats();
+    for (const x of this.samples) this.stats.add(x.power ?? 0);
+    this.phase = 'paused';
   }
 
   get block(): Block | null { return this.planDone ? null : this.blocks[this.b]; }

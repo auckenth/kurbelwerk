@@ -1,11 +1,12 @@
 import { plannedTss } from '../core/session';
 import { duration, Workout } from '../core/workout';
 import { dayOffset, FIRST_WEEK, LAST_WEEK, localDate, mondayOffset } from '../services/intervals';
+import { canResume } from '../services/rides';
 import { settings } from '../services/settings';
 import { locale, T } from '../i18n';
 import { Icon } from './Icon';
 import { clock, Preview, SensorButton } from './parts';
-import { changed, completeRide, go, openWorkout, removeRide, state, useApp } from './state';
+import { changed, completeRide, go, openWorkout, removeRide, resumeRide, state, useApp } from './state';
 
 const WEEKS = 2;
 const hours = (s: number) => `${Math.floor(s / 3600)}:${String(Math.round(s / 60) % 60).padStart(2, '0')} h`;
@@ -58,7 +59,8 @@ export function Home() {
         <div class="notice">
           <span class="grow">{T.home.unfinished(stale.name, clock(stale.samples.length))}</span>
           <button class="quiet" onClick={() => void removeRide(stale.id)}>{T.discard}</button>
-          <button class="primary" onClick={() => void completeRide(stale)}>{T.home.saveAndUpload}</button>
+          <button class={canResume(stale) ? '' : 'primary'} onClick={() => void completeRide(stale)}>{T.home.saveAndUpload}</button>
+          {canResume(stale) && <button class="primary" onClick={() => resumeRide(stale)}>{T.home.resume}</button>}
         </div>
       )}
       {planError && <div class="notice error"><span class="grow">{planError}{plan && ` ${T.home.cachedPlan}`}</span></div>}

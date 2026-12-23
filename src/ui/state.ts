@@ -8,7 +8,7 @@ import type { Workout } from '../core/workout';
 import { demoPlan } from '../services/demo';
 import { explain } from '../services/http';
 import { cachedPlan, fetchFtp, fetchPlan, Plan } from '../services/intervals';
-import { deleteRide, initialUploads, loadRides, retryPending, Ride, saveRide, scheduleUploads, uploadAll } from '../services/rides';
+import { canResume, deleteRide, initialUploads, loadRides, retryPending, Ride, saveRide, scheduleUploads, uploadAll } from '../services/rides';
 import { saveSettings, settings } from '../services/settings';
 import { listenForLogin } from '../services/strava';
 
@@ -72,9 +72,19 @@ export function forget(role: Role) {
 let lastSave = 0;
 
 export function openWorkout(w: Workout) {
-  const runner = new Runner(w, settings.ftp, hub, settings.mode, settings);
+  start(new Runner(w, settings.ftp, hub, settings.mode, settings), null);
+}
+
+/** Continues a ride that was left behind after a crash, at the last saved position. */
+export function resumeRide(ride: Ride) {
+  if (!canResume(ride)) return;
+  const { workout, progress } = ride.resume!;
+  start(new Runner(workout, ride.ftp, hub, settings.mode, settings, { progress, samples: ride.samples, rr: ride.rr }), ride);
+}
+
+function start(runner: Runner, ride: Ride | null) {
   state.runner = runner;
-  state.current = null;
+  state.current = ride;
   lastSave = 0;
   runner.onTick = () => {
     const s = runner.session;
@@ -95,7 +105,10 @@ function snapshot(r: Runner, finished: boolean): Ride {
     id: crypto.randomUUID(), name: r.workout.name, eventId: r.workout.eventId, start: s.samples[0].ts,
     ftp: s.baseFtp, demo: hub.demo, finished: false, samples: s.samples, laps: s.laps, rr: r.rr, uploads: initialUploads(hub.demo),
   };
-  state.current.finished = finished;
+  const { samples, laps } = s;
+  Object.assign(state.current, { finished, samples, laps, rr: r.rr });
+  if (finished) delete state.current.resume;
+  else state.current.resume = { workout: r.workout, progress: s.progress() };
   return state.current;
 }
 
@@ -138,6 +151,7 @@ export async function removeRide(id: string) {
 /** Complete a ride that was left behind after a crash */
 export async function completeRide(ride: Ride) {
   ride.finished = true;
+  delete ride.resume;
   scheduleUploads(ride);
   go({ name: 'ride', id: ride.id });
   await saveRide(ride).catch(() => {});

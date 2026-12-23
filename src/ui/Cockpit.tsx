@@ -23,11 +23,12 @@ function headline(r: Runner): { title: string; detail: string } {
     return connected ? { title: T.cockpit.autoPaused, detail: T.cockpit.autoPausedDetail }
       : { title: T.cockpit.autoPaused, detail: T.cockpit.disconnected };
   }
-  if (s.planDone) return { title: T.cockpit.planDone, detail: T.cockpit.planDoneDetail };
+  const eased = r.easing ? T.cockpit.easing : null;
+  if (s.planDone) return { title: T.cockpit.planDone, detail: eased ?? T.cockpit.planDoneDetail };
   const st = s.step, w = s.targetWatts, next = s.nextStep;
   const cadence = r.mode === 'TORQUE' || st.cadence ? T.cockpit.atCadence(r.referenceCadence) : '';
   const then = next ? T.cockpit.next(next.to == null ? T.free : `${Math.round(next.to * s.ftp)} W`, clock(next.dur)) : T.cockpit.lastStep;
-  return { title: `${w == null ? T.cockpit.freeRide : `${w} W`}${cadence}`, detail: st.text ?? then };
+  return { title: `${w == null ? T.cockpit.freeRide : `${w} W`}${cadence}`, detail: eased ?? st.text ?? then };
 }
 
 export function Cockpit({ runner: r }: { runner: Runner }) {

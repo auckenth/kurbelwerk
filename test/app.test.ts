@@ -67,4 +67,29 @@ describe('Without user action', () => {
     await vi.waitFor(() => expect(app.state.rides[0].uploads.intervals.state).toBe('done'));
     expect(posts()).toBe(3);
   });
+
+  it('continues a ride that was cut off as the same ride', async () => {
+    const { loadRides } = await import('../src/services/rides');
+    app.openWorkout(app.state.plan!.workouts[0]);
+    const first = app.state.runner!, now = Math.floor(Date.now() / 1000);
+    first.session.ride();
+    for (let i = 0; i < 30; i++) first.session.tick({ ts: now - 60 + i, power: 180, cadence: 85, hr: 120, speed: 9 });
+    first.onTick();
+    const { id } = app.state.current!;
+    await vi.waitFor(async () => expect((await loadRides()).some(r => r.id === id)).toBe(true));
+    // Crash: only what was stored is left
+    first.stop();
+    const stored = (await loadRides()).find(r => r.id === id)!;
+    app.state.rides = [stored, ...app.state.rides];
+    app.resumeRide(stored);
+    const s = app.state.runner!.session;
+    expect([s.phase, s.elapsed, s.t]).toEqual(['paused', 30, 30]);
+    s.ride();
+    for (let i = 0; i < 10; i++) s.tick({ ts: now + i, power: 180, cadence: 85, hr: 120, speed: 9 });
+    await app.finishRide();
+    const same = app.state.rides.filter(r => r.id === id);
+    expect(same.length).toBe(1);
+    expect(same[0].samples.length).toBe(40);
+    expect(same[0].resume).toBeUndefined();
+  });
 });
